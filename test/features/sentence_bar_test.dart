@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:bolo/features/core_board/sentence.dart';
+import 'package:bolo/features/core_board/sentence_bar.dart';
+import 'package:bolo/models/board.dart';
+
+SymbolCard c(String id, String en, [String? ar]) =>
+    SymbolCard(id: id, labels: {'en': en, 'ar': ?ar});
+
+void main() {
+  test('notifier add/deleteLast/clear and cap', () {
+    final k = ProviderContainer();
+    addTearDown(k.dispose);
+    final n = k.read(sentenceProvider.notifier);
+    n.add(c('a', 'I'));
+    n.add(c('b', 'want'));
+    expect(k.read(sentenceProvider).map((e) => e.id), ['a', 'b']);
+    n.deleteLast();
+    expect(k.read(sentenceProvider).length, 1);
+    n.clear();
+    expect(k.read(sentenceProvider), isEmpty);
+    n.deleteLast();
+    for (var i = 0; i < 25; i++) {
+      n.add(c('$i', 'w$i'));
+    }
+    expect(k.read(sentenceProvider).length, maxSentenceWords);
+    expect(k.read(sentenceProvider).last.id, '19');
+  });
+
+  Widget bar(
+          {String language = 'en',
+          TextDirection dir = TextDirection.ltr,
+          List<String>? calls}) =>
+      MaterialApp(
+        home: Directionality(
+          textDirection: dir,
+          child: Scaffold(
+            body: SentenceBar(
+              words: [c('a', 'I', 'انا'), c('b', 'want', 'اريد')],
+              language: language,
+              onSpeak: () => calls?.add('speak'),
+              onDeleteLast: () => calls?.add('del'),
+              onClear: () => calls?.add('clear'),
+              trailing: const SizedBox(key: Key('gate')),
+            ),
+          ),
+        ),
+      );
+
+  testWidgets('labels in order, buttons and strip fire callbacks', (t) async {
+    final calls = <String>[];
+    await t.pumpWidget(bar(calls: calls));
+    expect(t.getTopLeft(find.text('I')).dx,
+        lessThan(t.getTopLeft(find.text('want')).dx));
+    expect(find.byKey(const Key('gate')), findsOneWidget);
+    await t.tap(find.byIcon(Icons.play_arrow_rounded));
+    await t.tap(find.byIcon(Icons.backspace_outlined));
+    await t.tap(find.byIcon(Icons.close_rounded));
+    await t.tap(find.text('want'));
+    expect(calls, ['speak', 'del', 'clear', 'speak']);
+    expect(find.bySemanticsLabel('Speak'), findsOneWidget);
+    expect(find.bySemanticsLabel('Delete last word'), findsOneWidget);
+    expect(find.bySemanticsLabel('Clear'), findsOneWidget);
+  });
+
+  testWidgets('arabic labels and rtl order', (t) async {
+    await t.pumpWidget(bar());
+    await t.pumpWidget(bar(language: 'ar', dir: TextDirection.rtl));
+    expect(find.text('انا'), findsOneWidget);
+    expect(t.getTopLeft(find.text('انا')).dx,
+        greaterThan(t.getTopLeft(find.text('اريد')).dx));
+  });
+}
