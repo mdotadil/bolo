@@ -13,3 +13,12 @@ CC-BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), while the
 site's own "Recommended Attribution Text" (used above) cites "2.0 UK". Both
 are CC-BY-SA with attribution + share-alike terms and both permit commercial
 use, so this does not affect Bolo's ability to use the symbols commercially.
+
+## Core-word board
+
+The landscape core-word board adds 132 more Mulberry Symbols (plus 10 folder
+pictures, reusing symbols from this set), under the same CC-BY-SA notice above
+(Steve Lee / Garry Paxton, https://mulberrysymbols.org). They were renamed to
+app-internal ids and not modified apart from inlining their CSS styles into
+presentation attributes (tool/inline_svg_styles.py), which does not change how
+they look.
