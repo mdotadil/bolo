@@ -105,6 +105,56 @@ void main() {
     expect(File('${newDocs.path}/usage.json').existsSync(), isTrue);
   });
 
+  test('core board round-trips: settings, custom photo re-pointed, recording',
+      () async {
+    File('${docs.path}/photos/core1.jpg').writeAsStringSync('cimg');
+    File('${docs.path}/recordings/core_go_en.m4a').writeAsStringSync('rec');
+    final board = Board(
+      speechRate: 0.45,
+      boardStyle: BoardStyle.core,
+      childGender: ChildGender.girl,
+      coreLevel: 2,
+      categories: [
+        BoardCategory(id: 'c', names: const {'en': 'C'}, cards: [
+          SymbolCard(id: 'eat', labels: const {'en': 'eat'}),
+        ]),
+      ],
+      core: CoreState(
+        hiddenIds: const {'go'},
+        customWords: [
+          CoreCustomWord(
+              id: 'core-custom-1',
+              folderId: 'home',
+              labels: const {'en': 'Nana'},
+              photoPath: '${docs.path}/photos/core1.jpg'),
+        ],
+        recordings: const {
+          'go': {'en': 'recordings/core_go_en.m4a'}
+        },
+      ),
+    );
+    File('${docs.path}/board.json')
+        .writeAsStringSync(jsonEncode(board.toJson()));
+    final backup = await BackupService(docs).createBackup();
+    final newDocs = Directory.systemTemp.createTempSync('bolo_newphone');
+    addTearDown(() => newDocs.deleteSync(recursive: true));
+    await BackupService(newDocs).restore(backup);
+
+    final restored = Board.fromJson(
+        jsonDecode(File('${newDocs.path}/board.json').readAsStringSync())
+            as Map<String, dynamic>);
+    expect(restored.boardStyle, BoardStyle.core);
+    expect(restored.childGender, ChildGender.girl);
+    expect(restored.coreLevel, 2);
+    expect(restored.core.hiddenIds, {'go'});
+    expect(restored.core.recordings, board.core.recordings);
+    final photo = restored.core.customWords.single.photoPath;
+    expect(photo, '${newDocs.path}/photos/core1.jpg');
+    expect(File(photo).readAsStringSync(), 'cimg');
+    expect(File('${newDocs.path}/recordings/core_go_en.m4a').existsSync(),
+        isTrue);
+  });
+
   test('invalid archive throws and leaves existing data untouched', () async {
     final bad = File('${Directory.systemTemp.path}/not-a-backup.bolo')
       ..writeAsStringSync('garbage');

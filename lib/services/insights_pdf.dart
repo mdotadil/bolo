@@ -2,18 +2,17 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../models/board.dart';
+import '../models/core_vocab.dart';
+import '../models/label_index.dart';
 import 'usage_store.dart';
 
 /// One-page usage summary for handing to a therapist. Labels render in
 /// English: package:pdf's built-in fonts have no Arabic-script glyphs and
 /// shipping font files is deliberately out of scope for v3.
-Future<Uint8List> buildInsightsPdf(UsageData usage, Board board) async {
+Future<Uint8List> buildInsightsPdf(UsageData usage, Board board,
+    {CoreVocab? vocab}) async {
   final now = DateTime.now();
-  final enLabels = {
-    for (final cat in board.categories)
-      for (final card in cat.cards)
-        card.id: card.labels['en'] ?? card.id,
-  };
+  final enLabels = labelIndex(board, vocab, 'en');
   final categoryOf = {
     for (final cat in board.categories)
       for (final card in cat.cards)

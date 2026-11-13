@@ -103,7 +103,13 @@ class BackupService {
       final reanchored = board.copyWith(categories: [
         for (final cat in board.categories)
           cat.copyWith(cards: [for (final c in cat.cards) _reanchor(c)])
-      ]);
+      ],
+          core: board.core.copyWith(customWords: [
+            for (final w in board.core.customWords)
+              w.copyWith(
+                  photoPath:
+                      '${_docsDir.path}/photos/${w.photoPath.split('/').last}')
+          ]));
       File('${staging.path}/board.json')
           .writeAsStringSync(jsonEncode(reanchored.toJson()));
 

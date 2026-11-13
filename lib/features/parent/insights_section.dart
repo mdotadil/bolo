@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../models/board.dart';
+import '../../models/label_index.dart';
+import '../core_board/core_vocab_provider.dart';
 import '../../services/app_channel.dart';
 import '../../services/insights_pdf.dart';
 import '../../services/settings_store.dart';
@@ -34,7 +36,8 @@ class _InsightsSectionState extends ConsumerState<InsightsSection> {
 
   Future<void> _export(Board board) async {
     final usage = await ref.read(usageStoreProvider).load();
-    final bytes = await buildInsightsPdf(usage, board);
+    final bytes = await buildInsightsPdf(usage, board,
+        vocab: ref.read(coreVocabProvider).value);
     final now = DateTime.now();
     final file = File('${Directory.systemTemp.path}/bolo-insights-'
         '${now.year.toString().padLeft(4, '0')}-'
@@ -54,7 +57,8 @@ class _InsightsSectionState extends ConsumerState<InsightsSection> {
         builder: (context, snap) {
           if (!snap.hasData) return const SizedBox.shrink();
           final usage = snap.data!;
-          final labels = _labelIndex(board);
+          final labels = labelIndex(board, ref.watch(coreVocabProvider).value,
+              board.activeLanguage);
           final now = DateTime.now();
 
           final weekCount = usage.perDay.entries
@@ -129,12 +133,4 @@ class _InsightsSectionState extends ConsumerState<InsightsSection> {
       ),
     );
   }
-
-  Map<String, String> _labelIndex(Board board) => {
-        for (final cat in board.categories)
-          for (final card in cat.cards)
-            card.id: card.labels[board.activeLanguage] ??
-                card.labels['en'] ??
-                card.id
-      };
 }
