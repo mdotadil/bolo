@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/board.dart';
+import '../../models/core_vocab.dart';
+import '../../models/grid_class.dart';
 import '../../services/board_store.dart';
 import '../../services/recording_player.dart';
 import '../../services/speech_service.dart';
@@ -62,15 +64,68 @@ class BoardNotifier extends AsyncNotifier<Board> {
   Future<void> toggleHidden(String cardId) =>
       _mapCard(cardId, (c) => c.copyWith(hidden: !c.hidden));
 
+  bool _isSimpleCard(String id) =>
+      _board.categories.any((cat) => cat.cards.any((c) => c.id == id));
+
+  /// Shared ids live on the Simple card (both boards hear it); core-only
+  /// words and photo words keep theirs in `core.recordings`.
+  Future<void> _mapRecordings(
+    String id,
+    Map<String, String> Function(Map<String, String>) change,
+  ) {
+    if (_isSimpleCard(id)) {
+      return _mapCard(id, (c) => c.copyWith(recordings: change(c.recordings)));
+    }
+    final all = {..._board.core.recordings};
+    final next = change(all[id] ?? const {});
+    if (next.isEmpty) {
+      all.remove(id);
+    } else {
+      all[id] = next;
+    }
+    return _update(_board.copyWith(core: _board.core.copyWith(recordings: all)));
+  }
+
   Future<void> setRecording(String cardId, String lang, String relativePath) =>
-      _mapCard(cardId,
-          (c) => c.copyWith(recordings: {...c.recordings, lang: relativePath}));
+      _mapRecordings(cardId, (r) => {...r, lang: relativePath});
 
   Future<void> removeRecording(String cardId, String lang) =>
-      _mapCard(cardId, (c) {
-        final next = Map<String, String>.from(c.recordings)..remove(lang);
-        return c.copyWith(recordings: next);
-      });
+      _mapRecordings(cardId, (r) => {...r}..remove(lang));
+
+  Future<void> toggleCoreHidden(String id) {
+    final hidden = {..._board.core.hiddenIds};
+    if (!hidden.remove(id)) hidden.add(id);
+    return _update(
+        _board.copyWith(core: _board.core.copyWith(hiddenIds: hidden)));
+  }
+
+  /// False (nothing saved) when the folder has no free cell on [grid].
+  Future<bool> addCoreCustomWord({
+    required String folderId,
+    required String label,
+    required String photoPath,
+    required GridClass grid,
+    required CoreVocab vocab,
+  }) async {
+    final layout = vocab.layouts[grid]!;
+    final existing = _board.core.customWords;
+    final taken = {
+      for (final (_, s) in placeCustomWords(layout, folderId, grid, existing))
+        s
+    };
+    final slot = firstFreeSlot(layout, folderId, taken);
+    if (slot == null) return false;
+    final word = CoreCustomWord(
+      id: 'custom-${DateTime.now().microsecondsSinceEpoch}',
+      folderId: folderId,
+      labels: {'en': label},
+      photoPath: photoPath,
+      slots: {grid: slot},
+    );
+    await _update(_board.copyWith(
+        core: _board.core.copyWith(customWords: [...existing, word])));
+    return true;
+  }
 
   Future<void> setCustomLabels(String cardId, {String? en, String? ur}) =>
       _mapCard(cardId, (c) {

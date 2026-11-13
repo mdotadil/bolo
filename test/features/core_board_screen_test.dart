@@ -353,6 +353,31 @@ void main() {
     }
   });
 
+  testWidgets('restored word with only a tablet slot draws in a free cell',
+      (t) async {
+    await pump(
+      t,
+      board: _board(
+        custom: [
+          {
+            'id': 'mango',
+            'folderId': 'food',
+            'labels': {'en': 'Mango'},
+            'photoPath': '${tmp.path}/none.jpg',
+            'slots': {
+              'tablet': [0, 1],
+            },
+          },
+        ],
+      ),
+    );
+    await tapText(t, 'food');
+    final apple = t.getTopLeft(_tile('apple'));
+    final mango = t.getTopLeft(_tile('Mango'));
+    expect(mango.dy, apple.dy);
+    expect(mango.dx, greaterThan(apple.dx)); // (0,2), apple holds (0,1)
+  });
+
   testWidgets('grid class waits for a real size', (t) async {
     await pump(t, size: Size.zero);
     expect(find.byType(CardTile), findsNothing);

@@ -165,3 +165,43 @@ class CoreVocab {
   }
   return null;
 }
+
+/// Where each custom word of [pageId] is drawn on [grid]: its stored slot if
+/// valid (on the grid, not a layout entry, not already used), otherwise the
+/// first free cell in creation order. Words that do not fit are left out.
+/// The board screen and the notifier both use this, so they never disagree.
+List<(CoreCustomWord, (int, int))> placeCustomWords(
+  GridLayout layout,
+  String pageId,
+  GridClass grid,
+  Iterable<CoreCustomWord> words,
+) {
+  final entries = {
+    for (final e in layout.pages[pageId] ?? const <LayoutEntry>[])
+      (e.row, e.col),
+  };
+  final taken = <(int, int)>{};
+  final placed = <(CoreCustomWord, (int, int))>[];
+  final slotless = <CoreCustomWord>[];
+  for (final w in words.where((w) => w.folderId == pageId)) {
+    final s = w.slots[grid];
+    if (s != null &&
+        s.$1 >= 0 &&
+        s.$1 < layout.rows &&
+        s.$2 >= 0 &&
+        s.$2 < layout.cols &&
+        !entries.contains(s) &&
+        taken.add(s)) {
+      placed.add((w, s));
+    } else {
+      slotless.add(w);
+    }
+  }
+  for (final w in slotless) {
+    final s = firstFreeSlot(layout, pageId, taken);
+    if (s == null) break; // page full
+    taken.add(s);
+    placed.add((w, s));
+  }
+  return placed;
+}

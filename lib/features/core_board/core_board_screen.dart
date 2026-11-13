@@ -125,35 +125,12 @@ class _CoreBoardScreenState extends ConsumerState<CoreBoardScreen> {
       cells[(e.row, e.col)] = _entry(e.ref, words, folders, board);
     }
 
-    final custom = board.core.customWords
-        .where((w) => w.folderId == _page)
-        .toList();
-    final taken = <(int, int)>{};
-    final placed = <(CoreCustomWord, (int, int))>[];
-    final slotless = <CoreCustomWord>[];
-    for (final w in custom) {
-      final s = w.slots[grid];
-      // A stored slot that is off the grid, on a layout entry or already
-      // used counts as no slot: the word moves, it never disappears.
-      if (s != null &&
-          s.$1 >= 0 &&
-          s.$1 < layout.rows &&
-          s.$2 >= 0 &&
-          s.$2 < layout.cols &&
-          !cells.containsKey(s) && // a layout entry
-          taken.add(s)) {
-        placed.add((w, s));
-      } else {
-        slotless.add(w);
-      }
-    }
-    for (final w in slotless) {
-      // Not persisted: the order of creation decides, so it is stable.
-      final s = firstFreeSlot(layout, _page, taken);
-      if (s == null) break; // page full
-      taken.add(s);
-      placed.add((w, s));
-    }
+    final placed = placeCustomWords(
+      layout,
+      _page,
+      grid,
+      board.core.customWords,
+    );
     for (final (w, slot) in placed) {
       if (board.core.hiddenIds.contains(w.id)) continue;
       final card = SymbolCard(

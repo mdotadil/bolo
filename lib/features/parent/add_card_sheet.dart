@@ -4,7 +4,18 @@ import '../../services/telemetry_service.dart';
 import '../board/board_providers.dart';
 import 'photo_picker.dart';
 
-void showAddCardSheet(BuildContext context, WidgetRef ref, String categoryId) {
+/// Saves a picked photo word; false means nothing was saved. Defaults to a
+/// Simple card in [categoryId].
+typedef AddCardSave = Future<bool> Function(String label, String photoPath);
+
+void showAddCardSheet(BuildContext context, WidgetRef ref, String categoryId,
+    {AddCardSave? onSave}) {
+  final save = onSave ??
+      (label, path) async {
+        await ref.read(boardNotifierProvider.notifier).addCustomCard(
+            categoryId: categoryId, label: label, photoPath: path);
+        return true;
+      };
   final controller = TextEditingController();
   showModalBottomSheet<void>(
     context: context,
@@ -29,7 +40,7 @@ void showAddCardSheet(BuildContext context, WidgetRef ref, String categoryId) {
               key: const ValueKey('add-card-camera'),
               icon: const Icon(Icons.photo_camera_outlined),
               label: const Text('Take photo'),
-              onPressed: () => _pick(sheetContext, ref, categoryId,
+              onPressed: () => _pick(sheetContext, ref, save,
                   controller.text,
                   fromCamera: true),
             ),
@@ -40,7 +51,7 @@ void showAddCardSheet(BuildContext context, WidgetRef ref, String categoryId) {
               key: const ValueKey('add-card-gallery'),
               icon: const Icon(Icons.photo_outlined),
               label: const Text('Choose photo'),
-              onPressed: () => _pick(sheetContext, ref, categoryId,
+              onPressed: () => _pick(sheetContext, ref, save,
                   controller.text,
                   fromCamera: false),
             ),
@@ -51,7 +62,7 @@ void showAddCardSheet(BuildContext context, WidgetRef ref, String categoryId) {
   );
 }
 
-Future<void> _pick(BuildContext sheetContext, WidgetRef ref, String categoryId,
+Future<void> _pick(BuildContext sheetContext, WidgetRef ref, AddCardSave save,
     String label,
     {required bool fromCamera}) async {
   final trimmed = label.trim();
@@ -60,10 +71,8 @@ Future<void> _pick(BuildContext sheetContext, WidgetRef ref, String categoryId,
       fromCamera: fromCamera,
       saveDir: ref.read(boardStoreProvider).photosDir);
   if (path == null) return; // user cancelled the picker
-  await ref.read(boardNotifierProvider.notifier).addCustomCard(
-      categoryId: categoryId,
-      label: trimmed,
-      photoPath: path);
-  ref.read(telemetryProvider).log(ParentEvent.customCardAdded);
+  if (await save(trimmed, path)) {
+    ref.read(telemetryProvider).log(ParentEvent.customCardAdded);
+  }
   if (sheetContext.mounted) Navigator.of(sheetContext).pop();
 }

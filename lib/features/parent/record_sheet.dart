@@ -47,7 +47,12 @@ class _RecordSheetState extends ConsumerState<_RecordSheet> {
   late final TextEditingController _en;
   late final TextEditingController _ur;
 
-  bool get _isCustom => widget.card.photoPath != null;
+  /// Label edits only exist for Simple cards; core words never show them.
+  bool get _isCustom =>
+      widget.card.photoPath != null &&
+      (ref.read(boardNotifierProvider).value?.categories.any(
+              (cat) => cat.cards.any((c) => c.id == widget.card.id)) ??
+          false);
 
   @override
   void initState() {
@@ -101,7 +106,8 @@ class _RecordSheetState extends ConsumerState<_RecordSheet> {
         if (c.id == widget.card.id) return c;
       }
     }
-    return widget.card;
+    // A core word: its recordings live on the board, not on a Simple card.
+    return widget.card.copyWith(recordings: board.recordingsFor(widget.card.id));
   }
 
   Future<void> _start(String lang) async {

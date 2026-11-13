@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bolo/features/board/board_providers.dart';
 import 'package:bolo/features/parent/parent_screen.dart';
 import 'package:bolo/features/parent/record_sheet.dart';
+import 'package:bolo/features/core_board/core_vocab_provider.dart';
+import 'package:bolo/features/parent/photo_picker.dart';
 import 'package:bolo/models/board.dart';
 import 'package:bolo/services/board_store.dart';
 import 'package:bolo/services/recording_player.dart';
@@ -237,4 +239,91 @@ void main() {
         tester.getTopLeft(find.byKey(const ValueKey('row-drink'))).dy;
     expect(eatY, lessThan(drinkY));
   });
+
+  group('core words', () {
+    const coreBoard =
+        '{"speechRate":0.45,"boardStyle":"core","childGender":"boy",'
+        '"core":{"customWords":[{"id":"mango","folderId":"food",'
+        '"labels":{"en":"Mango"},"photoPath":"none.jpg"}]},'
+        '"categories":[{"id":"wants","names":{"en":"Wants"},"cards":['
+        '{"id":"eat","labels":{"en":"eat"}}]}]}';
+    const vocab = '''
+{"words":[
+ {"id":"eat","type":"action","level":1,"labels":{"en":"eat"}},
+ {"id":"go","type":"action","level":1,"labels":{"en":"go"}}],
+ "folders":[
+  {"id":"food","type":"thing","level":1,"labels":{"en":"food"}},
+  {"id":"tiny","type":"thing","level":1,"labels":{"en":"tiny"}}],
+ "layouts":{
+  "phone":{"cols":2,"rows":1,"pages":{"home":[["eat",0,0],["go",0,1]],
+    "food":[["home",0,0]],"tiny":[["home",0,0],["folder:food",0,1]]}},
+  "tablet":{"cols":2,"rows":1,"pages":{"home":[["eat",0,0],["go",0,1]],
+    "food":[["home",0,0]],"tiny":[["home",0,0],["folder:food",0,1]]}}}}
+''';
+
+    Widget coreApp() => ProviderScope(overrides: [
+          boardStoreProvider.overrideWithValue(
+              BoardStore(tmp, loadDefault: () async => coreBoard)),
+          ttsProvider.overrideWithValue(tts),
+          recordingPlayerProvider.overrideWithValue(FakePlayer()),
+          docsDirProvider.overrideWithValue(tmp),
+          settingsStoreProvider.overrideWithValue(SettingsStore(tmp)),
+          coreVocabSourceProvider.overrideWithValue(() async => vocab),
+          photoPickerProvider.overrideWithValue(_Picker()),
+        ], child: const MaterialApp(home: ParentScreen()));
+
+    testWidgets('lists words by group; switch hides on the core board',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(coreApp());
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('food'), findsOneWidget);
+      expect(find.byKey(const ValueKey('row-go')), findsOneWidget);
+      expect(find.byKey(const ValueKey('row-mango')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('switch-go')));
+      await tester.pump();
+      expect(boardOf(tester).core.hiddenIds, {'go'});
+    });
+
+    testWidgets('record sheet for a core word has no label fields',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(coreApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mic-mango')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('rec-start-en')), findsOneWidget);
+      expect(find.byKey(const ValueKey('rec-label-en')), findsNothing);
+    });
+
+    testWidgets('full folder says so and saves nothing', (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(coreApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('add-core-word')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pick-folder-tiny')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('add-card-label')), 'Kiwi');
+      await tester.tap(find.byKey(const ValueKey('add-card-gallery')));
+      await tester.pumpAndSettle();
+      expect(find.text('This folder is full.'), findsOneWidget);
+      expect(boardOf(tester).core.customWords.length, 1);
+    });
+  });
+}
+
+class _Picker implements PhotoPicker {
+  @override
+  Future<String?> pickPhoto(
+          {required bool fromCamera, required Directory saveDir}) async =>
+      '${saveDir.path}/fake.jpg';
 }

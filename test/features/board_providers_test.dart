@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bolo/features/board/board_providers.dart';
 import 'package:bolo/models/board.dart';
+import 'package:bolo/models/core_vocab.dart';
+import 'package:bolo/models/grid_class.dart';
 import 'package:bolo/services/board_store.dart';
 import 'package:bolo/services/recording_player.dart';
 import 'package:bolo/services/speech_service.dart';
@@ -196,6 +198,95 @@ void main() {
     board = container.read(boardNotifierProvider).value!;
     expect(board.categories.first.cards.firstWhere((c) => c.id == 'eat')
         .recordings, isEmpty);
+  });
+
+  group('core parent mode', () {
+    final vocab = CoreVocab.fromJson({
+      'words': [],
+      'folders': [],
+      'layouts': {
+        'phone': {
+          'cols': 3,
+          'rows': 1,
+          'pages': {
+            'food': [
+              ['home', 0, 0]
+            ]
+          }
+        },
+      },
+    });
+
+    test('recording a shared id lands on the Simple card, core-only in core',
+        () async {
+      final n = container.read(boardNotifierProvider.notifier);
+      await container.read(boardNotifierProvider.future);
+      await n.setRecording('eat', 'en', 'recordings/eat_en.m4a');
+      await n.setRecording('go', 'en', 'recordings/go_en.m4a');
+      var b = container.read(boardNotifierProvider).value!;
+      expect(b.categories.first.cards.first.recordings['en'],
+          'recordings/eat_en.m4a');
+      expect(b.core.recordings.containsKey('eat'), isFalse);
+      expect(b.core.recordings['go'], {'en': 'recordings/go_en.m4a'});
+      expect((await store.load()).core.recordings['go'], isNotEmpty);
+      await n.removeRecording('go', 'en');
+      b = container.read(boardNotifierProvider).value!;
+      expect(b.recordingsFor('go'), isEmpty);
+    });
+
+    test('toggleCoreHidden flips', () async {
+      final n = container.read(boardNotifierProvider.notifier);
+      await container.read(boardNotifierProvider.future);
+      await n.toggleCoreHidden('go');
+      expect(container.read(boardNotifierProvider).value!.core.hiddenIds,
+          {'go'});
+      await n.toggleCoreHidden('go');
+      expect(container.read(boardNotifierProvider).value!.core.hiddenIds,
+          isEmpty);
+    });
+
+    test('addCoreCustomWord takes first free cell, false when full', () async {
+      final n = container.read(boardNotifierProvider.notifier);
+      await container.read(boardNotifierProvider.future);
+      Future<bool> add(String l) => n.addCoreCustomWord(
+          folderId: 'food',
+          label: l,
+          photoPath: 'p.jpg',
+          grid: GridClass.phone,
+          vocab: vocab);
+      expect(await add('Mango'), isTrue);
+      expect(await add('Fig'), isTrue);
+      expect(await add('Plum'), isFalse); // cells 0,1 and 0,2 used, 0,0 entry
+      final w = container.read(boardNotifierProvider).value!.core.customWords;
+      expect(w.map((e) => e.labels['en']), ['Mango', 'Fig']);
+      expect(w[0].slots[GridClass.phone], (0, 1));
+      expect(w[1].slots[GridClass.phone], (0, 2));
+      expect(w[0].id, startsWith('custom-'));
+    });
+
+    test('addCoreCustomWord does not steal a restored slotless word cell',
+        () async {
+      final seeded = await store.load();
+      await store.save(seeded.copyWith(
+          core: const CoreState(customWords: [
+        CoreCustomWord(
+            id: 'old',
+            folderId: 'food',
+            labels: {'en': 'Old'},
+            photoPath: 'p.jpg',
+            slots: {GridClass.tablet: (0, 1)})
+      ])));
+      final n = container.read(boardNotifierProvider.notifier);
+      await container.read(boardNotifierProvider.future);
+      await n.addCoreCustomWord(
+          folderId: 'food',
+          label: 'New',
+          photoPath: 'p.jpg',
+          grid: GridClass.phone,
+          vocab: vocab);
+      final w = container.read(boardNotifierProvider).value!.core.customWords;
+      expect(w.last.slots[GridClass.phone], (0, 2)); // Old draws at (0,1)
+    });
   });
 
   test('setCustomLabels updates both languages', () async {

@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../models/board.dart';
+import '../../models/core_vocab.dart';
+import '../../models/grid_class.dart';
+import '../core_board/core_vocab_provider.dart';
 import '../../services/app_channel.dart';
 import '../../services/backup_service.dart';
 import '../../services/settings_store.dart';
@@ -88,45 +91,46 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
               ]),
             ),
             if (!core) ...[
-            Padding(
-              padding: const EdgeInsetsDirectional.all(12),
-              child: Row(children: [
-                Expanded(
-                  child: DropdownButton<int>(
-                    isExpanded: true,
-                    value: _categoryIndex,
-                    items: [
-                      for (var i = 0; i < board.categories.length; i++)
-                        DropdownMenuItem(
-                            value: i,
-                            child: Text(board.categories[i].names[board.activeLanguage] ??
-                                board.categories[i].names['en'] ??
-                                ''))
-                    ],
-                    onChanged: (i) => setState(() => _categoryIndex = i ?? 0),
+              Padding(
+                padding: const EdgeInsetsDirectional.all(12),
+                child: Row(children: [
+                  Expanded(
+                    child: DropdownButton<int>(
+                      isExpanded: true,
+                      value: _categoryIndex,
+                      items: [
+                        for (var i = 0; i < board.categories.length; i++)
+                          DropdownMenuItem(
+                              value: i,
+                              child: Text(board.categories[i].names[board.activeLanguage] ??
+                                  board.categories[i].names['en'] ??
+                                  ''))
+                      ],
+                      onChanged: (i) => setState(() => _categoryIndex = i ?? 0),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton.icon(
-                  onPressed: () =>
-                      showAddCardSheet(context, ref, category.id),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add card'),
-                ),
-              ]),
-            ),
-            ReorderableListView(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              onReorderItem: (oldIndex, newIndex) => ref
-                  .read(boardNotifierProvider.notifier)
-                  .reorderCard(category.id, oldIndex, newIndex),
-              children: [
-                for (final card in category.cards)
-                  _cardRow(board, card),
+                  const SizedBox(width: 12),
+                  FilledButton.icon(
+                    onPressed: () =>
+                        showAddCardSheet(context, ref, category.id),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add card'),
+                  ),
+                ]),
+              ),
+              ReorderableListView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                onReorderItem: (oldIndex, newIndex) => ref
+                    .read(boardNotifierProvider.notifier)
+                    .reorderCard(category.id, oldIndex, newIndex),
+                children: [
+                  for (final card in category.cards)
+                    _cardRow(board, card),
+                ],
+              ),
               ],
-            ),
-            ],
+            if (core) ..._coreWords(board),
             Padding(
               padding: const EdgeInsetsDirectional.all(12),
               child: Row(children: [
@@ -330,6 +334,121 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
       ],
     ),
   );
+
+  /// Core words grouped by Home then each folder, with record and hide.
+  List<Widget> _coreWords(Board board) {
+    final vocab = ref.watch(coreVocabProvider).valueOrNull;
+    if (vocab == null) return const [];
+    final lang = board.activeLanguage;
+    final words = {for (final w in vocab.words) w.id: w};
+    final layout = vocab.layouts[GridClass.phone]!;
+    final pages = [
+      ('home', 'Home'),
+      for (final f in vocab.folders) (f.id, f.labels[lang] ?? f.labels['en']!),
+    ];
+    return [
+      Padding(
+        padding: const EdgeInsetsDirectional.all(12),
+        child: FilledButton.icon(
+          key: const ValueKey('add-core-word'),
+          onPressed: () => _addCoreWord(vocab),
+          icon: const Icon(Icons.add),
+          label: const Text('Add photo word'),
+        ),
+      ),
+      for (final (id, title) in pages) ...[
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 0),
+          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+        ),
+        for (final e in layout.pages[id] ?? const <LayoutEntry>[])
+          if (words[e.ref] case final w?)
+            _coreRow(
+              board,
+              w.toCard(
+                gender: board.childGender,
+                recordings: board.recordingsFor(w.id),
+              ),
+            ),
+        for (final w in board.core.customWords.where((w) => w.folderId == id))
+          _coreRow(
+            board,
+            SymbolCard(
+              id: w.id,
+              labels: w.labels,
+              photoPath: w.photoPath,
+              recordings: board.recordingsFor(w.id),
+            ),
+          ),
+      ],
+    ];
+  }
+
+  Widget _coreRow(Board board, SymbolCard card) => ListTile(
+    key: ValueKey('row-${card.id}'),
+    leading: SizedBox(width: 40, height: 40, child: _thumb(card)),
+    title: Text(card.labels[board.activeLanguage] ?? card.labels['en'] ?? ''),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: ValueKey('mic-${card.id}'),
+          icon: const Icon(Icons.mic_none),
+          onPressed: () => showRecordSheet(context, ref, card),
+        ),
+        Switch(
+          key: ValueKey('switch-${card.id}'),
+          value: !board.core.hiddenIds.contains(card.id),
+          onChanged: (_) => ref
+              .read(boardNotifierProvider.notifier)
+              .toggleCoreHidden(card.id),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _addCoreWord(CoreVocab vocab) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final folder = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Which folder?'),
+        children: [
+          for (final f in vocab.folders)
+            SimpleDialogOption(
+              key: ValueKey('pick-folder-${f.id}'),
+              onPressed: () => Navigator.of(c).pop(f.id),
+              child: Text(f.labels['en']!),
+            ),
+        ],
+      ),
+    );
+    if (folder == null || !mounted) return;
+    // The grid class this device draws the board with.
+    final grid = gridClassFor(MediaQuery.sizeOf(context));
+    showAddCardSheet(
+      context,
+      ref,
+      folder,
+      onSave: (label, path) async {
+        final ok = await ref
+            .read(boardNotifierProvider.notifier)
+            .addCoreCustomWord(
+              folderId: folder,
+              label: label,
+              photoPath: path,
+              grid: grid,
+              vocab: vocab,
+            );
+        if (!ok) {
+          messenger.showSnackBar(
+            const SnackBar(content: Text('This folder is full.')),
+          );
+        }
+        return ok;
+      },
+    );
+  }
 
   Widget _cardRow(Board board, SymbolCard card) {
     return ListTile(
