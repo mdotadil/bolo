@@ -54,6 +54,64 @@ void main() {
     expect(board.categories.single.cards.first.hidden, isTrue);
   });
 
+  // Alternates real disk waits with fake-clock pumps so the save chain
+  // (fake-zone continuations + real I/O) can finish.
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 4; i++) {
+      await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump(const Duration(milliseconds: 300));
+    }
+  }
+
+  Board boardOf(WidgetTester tester) => ProviderScope.containerOf(
+          tester.element(find.byType(ParentScreen)))
+      .read(boardNotifierProvider)
+      .value!;
+
+  testWidgets('Core words asks gender first, Girl selects core + girl',
+      (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Core words'));
+    await tester.pumpAndSettle();
+    expect(find.text('Is your child a boy or a girl?'), findsOneWidget);
+    expect(find.text('Bolo uses this for word forms in Urdu, Arabic, French and Spanish.'),
+        findsOneWidget);
+    await tester.tap(find.text('Girl'));
+    await settle(tester);
+    final b = boardOf(tester);
+    expect(b.boardStyle, BoardStyle.core);
+    expect(b.childGender, ChildGender.girl);
+    expect(find.text('Level'), findsOneWidget);
+    expect(find.byKey(const ValueKey('switch-eat')), findsNothing);
+  });
+
+  testWidgets('Cancel keeps Simple', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Core words'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(boardOf(tester).boardStyle, BoardStyle.simple);
+    expect(find.byKey(const ValueKey('switch-eat')), findsOneWidget);
+  });
+
+  testWidgets('level segment changes coreLevel', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Core words'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Boy'));
+    await settle(tester);
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('level-segments')),
+        matching: find.text('3')));
+    await settle(tester);
+    expect(boardOf(tester).coreLevel, 3);
+  });
+
   testWidgets('rate slider exists with board value', (tester) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();

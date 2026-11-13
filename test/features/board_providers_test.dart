@@ -168,6 +168,20 @@ void main() {
     expect(reloaded.activeLanguage, 'ur');
   });
 
+  test('core board setters persist and clamp level', () async {
+    final n = container.read(boardNotifierProvider.notifier);
+    await container.read(boardNotifierProvider.future);
+    await n.setBoardStyle(BoardStyle.core);
+    await n.setChildGender(ChildGender.girl);
+    await n.setCoreLevel(5);
+    final reloaded = await store.load();
+    expect(reloaded.boardStyle, BoardStyle.core);
+    expect(reloaded.childGender, ChildGender.girl);
+    expect(reloaded.coreLevel, 3);
+    await n.setCoreLevel(2);
+    expect((await store.load()).coreLevel, 2);
+  });
+
   test('setRecording/removeRecording reach any card in the category', () async {
     final n = container.read(boardNotifierProvider.notifier);
     await container.read(boardNotifierProvider.future);

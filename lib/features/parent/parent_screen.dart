@@ -39,7 +39,9 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
         error: (e, _) => Center(child: Text('Could not load board: $e')),
         data: (board) {
           final category = board.categories[_categoryIndex];
+          final core = board.boardStyle == BoardStyle.core;
           return ListView(children: [
+            _boardSection(board),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 0),
               child: Column(
@@ -85,6 +87,7 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
                 ),
               ]),
             ),
+            if (!core) ...[
             Padding(
               padding: const EdgeInsetsDirectional.all(12),
               child: Row(children: [
@@ -123,6 +126,7 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
                   _cardRow(board, card),
               ],
             ),
+            ],
             Padding(
               padding: const EdgeInsetsDirectional.all(12),
               child: Row(children: [
@@ -233,6 +237,99 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
       ),
     );
   }
+
+  Widget _boardSection(Board board) {
+    final notifier = ref.read(boardNotifierProvider.notifier);
+    final core = board.boardStyle == BoardStyle.core;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Board'),
+          const SizedBox(height: 8),
+          SegmentedButton<BoardStyle>(
+            key: const ValueKey('board-style'),
+            segments: const [
+              ButtonSegment(value: BoardStyle.simple, label: Text('Simple')),
+              ButtonSegment(value: BoardStyle.core, label: Text('Core words')),
+            ],
+            selected: {board.boardStyle},
+            onSelectionChanged: (s) async {
+              final style = s.first;
+              if (style == BoardStyle.core && board.childGender == null) {
+                final g = await _askGender();
+                if (g == null) return;
+                await notifier.setChildGender(g);
+              }
+              await notifier.setBoardStyle(style);
+            },
+          ),
+          if (core) ...[
+            const SizedBox(height: 12),
+            const Text('Level'),
+            const SizedBox(height: 8),
+            SegmentedButton<int>(
+              key: const ValueKey('level-segments'),
+              segments: const [
+                ButtonSegment(value: 1, label: Text('1')),
+                ButtonSegment(value: 2, label: Text('2')),
+                ButtonSegment(value: 3, label: Text('3')),
+              ],
+              selected: {board.coreLevel},
+              onSelectionChanged: (s) => notifier.setCoreLevel(s.first),
+            ),
+            const Padding(
+              padding: EdgeInsetsDirectional.only(top: 4),
+              child: Text(
+                'More words appear as your child learns. Words never move.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Child'),
+            const SizedBox(height: 8),
+            SegmentedButton<ChildGender>(
+              key: const ValueKey('gender-segments'),
+              emptySelectionAllowed: true,
+              segments: const [
+                ButtonSegment(value: ChildGender.boy, label: Text('Boy')),
+                ButtonSegment(value: ChildGender.girl, label: Text('Girl')),
+              ],
+              selected: {if (board.childGender != null) board.childGender!},
+              onSelectionChanged: (s) {
+                if (s.isNotEmpty) notifier.setChildGender(s.first);
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<ChildGender?> _askGender() => showDialog<ChildGender>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Is your child a boy or a girl?'),
+      content: const Text(
+        'Bolo uses this for word forms in Urdu, Arabic, French and Spanish.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(c).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(c).pop(ChildGender.boy),
+          child: const Text('Boy'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(c).pop(ChildGender.girl),
+          child: const Text('Girl'),
+        ),
+      ],
+    ),
+  );
 
   Widget _cardRow(Board board, SymbolCard card) {
     return ListTile(

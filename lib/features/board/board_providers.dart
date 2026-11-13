@@ -122,6 +122,15 @@ class BoardNotifier extends AsyncNotifier<Board> {
         .configure(rate: rate, language: _board.activeLanguage);
   }
 
+  Future<void> setBoardStyle(BoardStyle style) =>
+      _update(_board.copyWith(boardStyle: style));
+
+  Future<void> setChildGender(ChildGender gender) =>
+      _update(_board.copyWith(childGender: gender));
+
+  Future<void> setCoreLevel(int level) =>
+      _update(_board.copyWith(coreLevel: level.clamp(1, 3)));
+
   Future<void> setActiveLanguage(String lang) async {
     await _update(_board.copyWith(activeLanguage: lang));
     try {
