@@ -30,6 +30,8 @@ class FakeTts implements Tts {
   @override
   Future<void> speak(String text) async => calls.add('speak:$text');
   @override
+  Future<void> speakAndWait(String text) async => calls.add('speakWait:$text');
+  @override
   Future<void> setLanguage(String tag) async => calls.add('lang:$tag');
   @override
   Future<bool> isLanguageAvailable(String tag) async =>
@@ -42,6 +44,11 @@ class FakePlayer implements RecordingPlayer {
   Future<void> play(String p) async => calls.add('play:$p');
   @override
   Future<void> playAsset(String key) async => calls.add('asset:$key');
+  @override
+  Future<void> playAndWait(String p) async => calls.add('playWait:$p');
+  @override
+  Future<void> playAssetAndWait(String key) async =>
+      calls.add('assetWait:$key');
   @override
   Future<void> stop() async => calls.add('stop');
 }

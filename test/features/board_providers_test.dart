@@ -32,6 +32,9 @@ class ThrowingTts implements Tts {
   Future<void> speak(String text) async =>
       throw StateError('no TTS engine available');
   @override
+  Future<void> speakAndWait(String text) async =>
+      throw StateError('no TTS engine available');
+  @override
   Future<void> setLanguage(String tag) async =>
       throw StateError('no TTS engine available');
   @override

@@ -133,10 +133,10 @@ class BoardNotifier extends AsyncNotifier<Board> {
     }
   }
 
-  Future<void> speakAndCount(SymbolCard card) async {
+  Future<void> speakAndCount(SymbolCard card, {bool female = false}) async {
     await ref
         .read(speechServiceProvider)
-        .speakCard(card, language: _board.activeLanguage);
+        .speakCard(card, language: _board.activeLanguage, female: female);
     ref.read(usageStoreProvider).recordTap(card.id); // fire-and-forget buffer
   }
 }

@@ -20,6 +20,9 @@ abstract class Tts {
   Future<void> setSpeechRate(double rate);
   Future<void> stop();
   Future<void> speak(String text);
+
+  /// Completes when the utterance has finished (not just started).
+  Future<void> speakAndWait(String text);
   Future<void> setLanguage(String tag);
   Future<bool> isLanguageAvailable(String tag);
 }
@@ -50,6 +53,16 @@ class FlutterTtsAdapter implements Tts {
   @override
   Future<void> speak(String text) => _tts.speak(text);
   @override
+  Future<void> speakAndWait(String text) async {
+    await _tts.awaitSpeakCompletion(true);
+    try {
+      await _tts.speak(text);
+    } finally {
+      await _tts.awaitSpeakCompletion(false);
+    }
+  }
+
+  @override
   Future<void> setLanguage(String tag) => _tts.setLanguage(tag);
   @override
   Future<bool> isLanguageAvailable(String tag) async =>
@@ -58,7 +71,9 @@ class FlutterTtsAdapter implements Tts {
 
 class SpeechService {
   SpeechService(this._tts, this._player,
-      {required this._docsDir, Future<Set<String>> Function()? bundledClips})
+      {required this._docsDir,
+      Future<Set<String>> Function()? bundledClips,
+      this._delay = Future.delayed})
       : _loadBundledClips = bundledClips ?? loadBundledVoiceClips;
 
   /// One entry per supportedLanguages member (kept in the same order).
@@ -73,6 +88,7 @@ class SpeechService {
   final Tts _tts;
   final RecordingPlayer _player;
   final Directory _docsDir;
+  final Future<void> Function(Duration) _delay;
   final Future<Set<String>> Function() _loadBundledClips;
   Future<Set<String>>? _clipsFuture;
   bool _initialized = false;
@@ -108,46 +124,85 @@ class SpeechService {
   }
 
   /// Priority: parent recording, bundled natural-voice clip, device TTS —
-  /// first in the active language, then falling back to English.
-  Future<void> speakCard(SymbolCard card, {required String language}) async {
+  /// first in the active language, then falling back to English. [female]
+  /// tries `<id>.f.mp3` before `<id>.mp3`.
+  Future<void> speakCard(SymbolCard card,
+          {required String language, bool female = false}) =>
+      _speakCard(card, language, female: female, wait: false);
+
+  /// A sentence: one utterance when the phone has a voice for [language],
+  /// otherwise the words' recordings/clips/TTS played one after another.
+  Future<void> speakSentence(List<SymbolCard> cards,
+      {required String language, bool female = false}) async {
+    if (cards.isEmpty) return;
+    var voice = false;
+    try {
+      voice = await languageAvailable(language);
+    } catch (_) {}
+    if (voice) {
+      final words = [
+        for (final c in cards) c.labels[language] ?? c.labels['en'] ?? ''
+      ].where((w) => w.isNotEmpty);
+      await speakText(words.join(' '), language: language);
+      return;
+    }
+    await stopAll();
+    for (var i = 0; i < cards.length; i++) {
+      if (i > 0) await _delay(const Duration(milliseconds: 300));
+      await _speakCard(cards[i], language, female: female, wait: true);
+    }
+  }
+
+  /// The one chain behind both paths; [wait] only changes whether each step
+  /// completes after the audio has finished.
+  Future<void> _speakCard(SymbolCard card, String language,
+      {required bool female, required bool wait}) async {
     final relative = card.recordings[language];
     if (relative != null) {
       final file = File('${_docsDir.path}/$relative');
       if (file.existsSync()) {
         await stopAll();
-        await _player.play(file.path);
+        await (wait ? _player.playAndWait(file.path) : _player.play(file.path));
         return;
       }
     }
-    if (await _playBundledClip(card.id, language)) return;
+    if (await _playBundledClip(card.id, language, female, wait)) return;
     final label = card.labels[language];
     if (label != null && label.isNotEmpty) {
-      await _speak(label, language);
+      await _speak(label, language, wait);
       return;
     }
     final en = card.labels['en'];
     if (en == null || en.isEmpty) return; // calm silence, never an error
-    if (language != 'en' && await _playBundledClip(card.id, 'en')) return;
-    await _speak(en, 'en');
+    if (language != 'en' &&
+        await _playBundledClip(card.id, 'en', female, wait)) {
+      return;
+    }
+    await _speak(en, 'en', wait);
   }
 
-  Future<bool> _playBundledClip(String cardId, String language) async {
-    final key = 'assets/voice/$language/$cardId.mp3';
-    if (!(await _bundledClips()).contains(key)) return false;
+  Future<bool> _playBundledClip(
+      String cardId, String language, bool female, bool wait) async {
+    final clips = await _bundledClips();
+    final base = 'assets/voice/$language/$cardId';
+    final key = [if (female) '$base.f.mp3', '$base.mp3']
+        .where(clips.contains)
+        .firstOrNull;
+    if (key == null) return false;
     await stopAll();
-    await _player.playAsset(key);
+    await (wait ? _player.playAssetAndWait(key) : _player.playAsset(key));
     return true;
   }
 
   Future<void> speakText(String text, {required String language}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    await _speak(trimmed, language);
+    await _speak(trimmed, language, false);
   }
 
-  Future<void> _speak(String text, String language) async {
+  Future<void> _speak(String text, String language, bool wait) async {
     await stopAll();
     await _tts.setLanguage(_ttsTag[language] ?? 'en-US');
-    await _tts.speak(text);
+    await (wait ? _tts.speakAndWait(text) : _tts.speak(text));
   }
 }

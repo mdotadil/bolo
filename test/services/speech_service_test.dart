@@ -1,39 +1,8 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bolo/models/board.dart';
-import 'package:bolo/services/recording_player.dart';
 import 'package:bolo/services/speech_service.dart';
-
-class FakeTts implements Tts {
-  final calls = <String>[];
-
-  /// TTS tags to report as missing (e.g. add 'ur-PK' to simulate a phone
-  /// without an Urdu voice).
-  final unavailable = <String>{};
-  @override
-  Future<void> init() async => calls.add('init');
-  @override
-  Future<void> setSpeechRate(double rate) async => calls.add('rate:$rate');
-  @override
-  Future<void> stop() async => calls.add('stop');
-  @override
-  Future<void> speak(String text) async => calls.add('speak:$text');
-  @override
-  Future<void> setLanguage(String tag) async => calls.add('lang:$tag');
-  @override
-  Future<bool> isLanguageAvailable(String tag) async =>
-      !unavailable.contains(tag);
-}
-
-class FakePlayer implements RecordingPlayer {
-  final calls = <String>[];
-  @override
-  Future<void> play(String p) async => calls.add('play:$p');
-  @override
-  Future<void> playAsset(String key) async => calls.add('asset:$key');
-  @override
-  Future<void> stop() async => calls.add('stop');
-}
+import '../support/fakes.dart';
 
 void main() {
   late Directory tmp;
@@ -44,6 +13,7 @@ void main() {
   /// Bundled natural-voice clips the service believes are in the app bundle.
   late Set<String> bundledClips;
   var clipLoads = 0;
+  late List<Duration> delays;
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('bolo_speech');
@@ -51,7 +21,10 @@ void main() {
     player = FakePlayer();
     bundledClips = <String>{};
     clipLoads = 0;
-    speech = SpeechService(tts, player, docsDir: tmp, bundledClips: () async {
+    delays = [];
+    speech = SpeechService(tts, player, docsDir: tmp, delay: (d) async {
+      delays.add(d);
+    }, bundledClips: () async {
       clipLoads++;
       return bundledClips;
     });
@@ -181,4 +154,79 @@ void main() {
     expect(await speech.languageAvailable('es'), isFalse);
     expect(await speech.languageAvailable('fr'), isTrue);
   });
+
+  group('female clips', () {
+    const eat = SymbolCard(id: 'eat', labels: {'en': 'eat'});
+    test('prefers <id>.f.mp3 when listed', () async {
+      bundledClips = {'assets/voice/en/eat.f.mp3', 'assets/voice/en/eat.mp3'};
+      await speech.speakCard(eat, language: 'en', female: true);
+      expect(player.calls.last, 'asset:assets/voice/en/eat.f.mp3');
+    });
+    test('falls back to <id>.mp3', () async {
+      bundledClips = {'assets/voice/en/eat.mp3'};
+      await speech.speakCard(eat, language: 'en', female: true);
+      expect(player.calls.last, 'asset:assets/voice/en/eat.mp3');
+    });
+    test('male default ignores .f clips', () async {
+      bundledClips = {'assets/voice/en/eat.f.mp3', 'assets/voice/en/eat.mp3'};
+      await speech.speakCard(eat, language: 'en');
+      expect(player.calls.last, 'asset:assets/voice/en/eat.mp3');
+    });
+  });
+
+  group('speakSentence', () {
+    const i = SymbolCard(id: 'i', labels: {'en': 'I', 'ur': 'میں'});
+    const want = SymbolCard(id: 'want', labels: {'en': 'want'});
+    const go = SymbolCard(id: 'go', labels: {'en': 'go'});
+
+    test('voice available: one utterance of all labels', () async {
+      await speech.speakSentence([i, want, go], language: 'en');
+      expect(tts.calls.last, 'speak:I want go');
+      expect(tts.calls.where((c) => c == 'stop'), hasLength(1));
+      expect(tts.calls.where((c) => c.startsWith('speak')), hasLength(1));
+    });
+
+    test('voice missing: words one after another with a gap', () async {
+      tts.unavailable.add('ur-PK');
+      Directory('${tmp.path}/recordings').createSync();
+      File('${tmp.path}/recordings/i.m4a').writeAsStringSync('x');
+      bundledClips = {'assets/voice/ur/want.mp3'};
+      await speech.speakSentence([
+        const SymbolCard(
+            id: 'i',
+            labels: {'en': 'I', 'ur': 'میں'},
+            recordings: {'ur': 'recordings/i.m4a'}),
+        const SymbolCard(id: 'want', labels: {'en': 'want', 'ur': 'چاہیے'}),
+      ], language: 'ur');
+      expect(player.calls.where((c) => c.contains('Wait:')).toList(), [
+        'playWait:${tmp.path}/recordings/i.m4a',
+        'assetWait:assets/voice/ur/want.mp3',
+      ]);
+      expect(delays, [const Duration(milliseconds: 300)]);
+      expect(tts.calls.where((c) => c.startsWith('speak')), isEmpty);
+    });
+
+    test('word with only TTS waits on speakWait', () async {
+      tts.unavailable.add('ur-PK');
+      await speech.speakSentence([i], language: 'ur');
+      expect(tts.calls, containsAllInOrder(['lang:ur-PK', 'speakWait:میں']));
+    });
+
+    test('availability check throwing counts as unavailable', () async {
+      final s = SpeechService(_ThrowingAvailability(), player,
+          docsDir: tmp, delay: (_) async {}, bundledClips: () async => {});
+      await s.speakSentence([i, want], language: 'en');
+    });
+
+    test('empty list does nothing', () async {
+      await speech.speakSentence([], language: 'en');
+      expect(tts.calls, isEmpty);
+      expect(player.calls, isEmpty);
+    });
+  });
+}
+
+class _ThrowingAvailability extends FakeTts {
+  @override
+  Future<bool> isLanguageAvailable(String tag) async => throw StateError('x');
 }
