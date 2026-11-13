@@ -15,6 +15,7 @@ class SentenceBar extends StatelessWidget {
     required this.onDeleteLast,
     required this.onClear,
     required this.trailing,
+    this.height = 84,
   });
 
   final List<SymbolCard> words;
@@ -24,10 +25,13 @@ class SentenceBar extends StatelessWidget {
   final VoidCallback onClear;
   final Widget trailing;
 
+  /// 64 on a phone core board, 84 elsewhere; chip pictures scale with it.
+  final double height;
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 84,
+      height: height,
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 4),
       decoration: const BoxDecoration(
         color: BoloTheme.card,
@@ -63,6 +67,8 @@ class SentenceBar extends StatelessWidget {
   Widget _chip(SymbolCard w) {
     final label = w.labels[language] ?? w.labels['en'] ?? '';
     final image = _image(w);
+    // picture + 13 sp label fit the chip: 36 px at 84, 26 px at 64
+    final picture = height / 2 - 6;
     return Container(
       margin: const EdgeInsetsDirectional.only(end: 6),
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 2),
@@ -73,7 +79,8 @@ class SentenceBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (image != null) SizedBox(width: 40, height: 40, child: image),
+        if (image != null)
+          SizedBox(width: picture, height: picture, child: image),
         Text(label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

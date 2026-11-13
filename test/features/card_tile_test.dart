@@ -45,6 +45,24 @@ void main() {
     expect((box.decoration as BoxDecoration).color, fill);
   });
 
+  testWidgets('compact: 4 px padding, 16 sp text-only, 14 sp picture label',
+      (tester) async {
+    await tester.pumpWidget(host(
+        CardTile(card: card, language: 'en', onTap: () {}, compact: true)));
+    expect(tester.widget<Text>(find.text('go')).style!.fontSize, 16);
+    expect(tester.widget<AnimatedContainer>(find.byType(AnimatedContainer)).padding,
+        const EdgeInsetsDirectional.all(4));
+    await tester.pumpWidget(host(CardTile(
+        card: const SymbolCard(
+            id: 'go',
+            labels: {'en': 'go'},
+            symbolAsset: 'assets/symbols/angry.svg'),
+        language: 'en',
+        onTap: () {},
+        compact: true)));
+    expect(tester.widget<Text>(find.text('go')).style!.fontSize, 14);
+  });
+
   testWidgets('EmptySlot has no GestureDetector', (tester) async {
     await tester.pumpWidget(host(const EmptySlot()));
     expect(find.byType(GestureDetector), findsNothing);

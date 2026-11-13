@@ -33,9 +33,15 @@ class _CoreBoardScreenState extends ConsumerState<CoreBoardScreen> {
   String _page = _home;
   DateTime? _ignoreUntil;
 
+  bool get _compact => _grid == GridClass.phone;
+
   bool get _ignoring {
     final until = _ignoreUntil;
-    return until != null && ref.read(clockProvider)().isBefore(until);
+    final now = ref.read(clockProvider)();
+    // A clock that jumps backwards must never freeze the board.
+    return until != null &&
+        now.isBefore(until) &&
+        until.difference(now) <= _ghostTap;
   }
 
   void _open(String page) {
@@ -59,8 +65,11 @@ class _CoreBoardScreenState extends ConsumerState<CoreBoardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    // Before the first real frame the size can be empty: wait for it.
+    if (_grid == null && size.isEmpty) return const SizedBox.shrink();
     // Fixed once: rotation, split screen or resizing never reflow the grid.
-    final grid = _grid ??= gridClassFor(MediaQuery.sizeOf(context));
+    final grid = _grid ??= gridClassFor(size);
     final board = ref.watch(boardNotifierProvider).valueOrNull;
     final vocab = ref.watch(coreVocabProvider).valueOrNull;
     final sentence = ref.watch(sentenceProvider);
@@ -89,6 +98,7 @@ class _CoreBoardScreenState extends ConsumerState<CoreBoardScreen> {
                     ref.read(sentenceProvider.notifier).deleteLast(),
                 onClear: () => ref.read(sentenceProvider.notifier).clear(),
                 trailing: _gate(context),
+                height: _compact ? 64 : 84,
               ),
               Expanded(
                 child: _gridView(layout, _cells(vocab, layout, grid, board)),
@@ -118,12 +128,33 @@ class _CoreBoardScreenState extends ConsumerState<CoreBoardScreen> {
     final custom = board.core.customWords
         .where((w) => w.folderId == _page)
         .toList();
-    final taken = {for (final w in custom) ?w.slots[grid]};
+    final taken = <(int, int)>{};
+    final placed = <(CoreCustomWord, (int, int))>[];
+    final slotless = <CoreCustomWord>[];
     for (final w in custom) {
+      final s = w.slots[grid];
+      // A stored slot that is off the grid, on a layout entry or already
+      // used counts as no slot: the word moves, it never disappears.
+      if (s != null &&
+          s.$1 >= 0 &&
+          s.$1 < layout.rows &&
+          s.$2 >= 0 &&
+          s.$2 < layout.cols &&
+          !cells.containsKey(s) && // a layout entry
+          taken.add(s)) {
+        placed.add((w, s));
+      } else {
+        slotless.add(w);
+      }
+    }
+    for (final w in slotless) {
       // Not persisted: the order of creation decides, so it is stable.
-      final slot = w.slots[grid] ?? firstFreeSlot(layout, _page, taken);
-      if (slot == null) continue;
-      taken.add(slot);
+      final s = firstFreeSlot(layout, _page, taken);
+      if (s == null) break; // page full
+      taken.add(s);
+      placed.add((w, s));
+    }
+    for (final (w, slot) in placed) {
       if (board.core.hiddenIds.contains(w.id)) continue;
       final card = SymbolCard(
         id: w.id,
@@ -131,15 +162,13 @@ class _CoreBoardScreenState extends ConsumerState<CoreBoardScreen> {
         photoPath: w.photoPath,
         recordings: board.recordingsFor(w.id),
       );
-      cells.putIfAbsent(
-        slot,
-        () => CardTile(
-          key: ValueKey(w.id),
-          card: card,
-          language: lang,
-          fill: BoloTheme.wordType[folders[_page]?.type],
-          onTap: () => _say(card, board),
-        ),
+      cells[slot] = CardTile(
+        key: ValueKey(w.id),
+        card: card,
+        language: lang,
+        fill: BoloTheme.wordType[folders[_page]?.type],
+        compact: _compact,
+        onTap: () => _say(card, board),
       );
     }
     return cells;
@@ -160,6 +189,7 @@ class _CoreBoardScreenState extends ConsumerState<CoreBoardScreen> {
         card: SymbolCard(id: id, labels: f.labels, symbolAsset: f.symbolAsset),
         language: board.activeLanguage,
         fill: BoloTheme.wordType[f.type],
+        compact: _compact,
         onTap: () => _open(f.id),
       );
     }
@@ -179,38 +209,33 @@ class _CoreBoardScreenState extends ConsumerState<CoreBoardScreen> {
       card: card,
       language: board.activeLanguage,
       fill: BoloTheme.wordType[w.type],
+      compact: _compact,
       onTap: () => _say(card, board),
     );
   }
 
   /// Fixed rows x cols, no scrolling: every spot keeps its size and place.
-  Widget _gridView(GridLayout layout, Map<(int, int), Widget> cells) =>
-      // shortcut: line height 1.0 so CardTile's picture layout fits a phone
-      // cell; the symbol is still tiny there, upgrade to a compact CardTile.
-      DefaultTextStyle.merge(
-        style: const TextStyle(height: 1),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.all(3),
-          child: Column(
-            children: [
-              for (var r = 0; r < layout.rows; r++)
-                Expanded(
-                  child: Row(
-                    children: [
-                      for (var c = 0; c < layout.cols; c++)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.all(3),
-                            child: cells[(r, c)] ?? const EmptySlot(),
-                          ),
-                        ),
-                    ],
+  Widget _gridView(GridLayout layout, Map<(int, int), Widget> cells) => Padding(
+    padding: const EdgeInsetsDirectional.all(3),
+    child: Column(
+      children: [
+        for (var r = 0; r < layout.rows; r++)
+          Expanded(
+            child: Row(
+              children: [
+                for (var c = 0; c < layout.cols; c++)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.all(3),
+                      child: cells[(r, c)] ?? const EmptySlot(),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
-      );
+      ],
+    ),
+  );
 
   // Same gate as BoardScreen.gateSlot.
   Widget _gate(BuildContext context) => HoldToOpen(

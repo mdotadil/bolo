@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bolo/features/board/board_providers.dart';
 import 'package:bolo/features/board/card_tile.dart';
@@ -303,7 +304,61 @@ void main() {
       // level 3 shows every word; an overflowing tile fails the test
       await pump(t, board: _board(level: 3), vocab: real, size: size);
       expect(find.byType(CardTile), findsWidgets);
+      final symbol = find.descendant(
+        of: find.byType(CardTile),
+        matching: find.byType(SvgPicture),
+      );
+      expect(t.getSize(symbol.first).height, greaterThanOrEqualTo(24));
     }
+  });
+
+  testWidgets('ghost guard: a clock that jumps back never freezes the board', (
+    t,
+  ) async {
+    await pump(t);
+    await tapText(t, 'food');
+    now = now.subtract(const Duration(hours: 1));
+    await tapText(t, 'apple');
+    expect(tts.calls, contains('speak:apple'));
+    expect(sentence(t), ['apple']);
+  });
+
+  testWidgets('a bad stored slot falls back to the first free slot', (t) async {
+    Map<String, Object> word(String id, List<int> slot) => {
+      'id': id,
+      'folderId': 'food',
+      'labels': {'en': id},
+      'photoPath': '${tmp.path}/none.jpg',
+      'slots': {'phone': slot},
+    };
+    await pump(
+      t,
+      board: _board(
+        custom: [
+          word('Kiwi', [0, 1]), // on apple, a layout entry
+          word('Plum', [4, 0]), // row 4 of a 4-row grid
+          word('Fig', [0, 2]), // fine
+          word('Lime', [0, 2]), // Fig already has it
+        ],
+      ),
+    );
+    await tapText(t, 'food');
+    final xs = [
+      for (final w in ['apple', 'Fig', 'Kiwi', 'Plum', 'Lime'])
+        t.getTopLeft(_tile(w)),
+    ];
+    for (var i = 1; i < xs.length; i++) {
+      expect(xs[i].dy, xs[0].dy); // all on row 0
+      expect(xs[i].dx, greaterThan(xs[i - 1].dx)); // cols 1..5 in this order
+    }
+  });
+
+  testWidgets('grid class waits for a real size', (t) async {
+    await pump(t, size: Size.zero);
+    expect(find.byType(CardTile), findsNothing);
+    t.view.physicalSize = const Size(1280, 800);
+    await t.pumpAndSettle();
+    expect(cellCount(), 60); // tablet 10x6, not the phone grid
   });
 
   testWidgets('grid class is fixed at first build', (t) async {

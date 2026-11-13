@@ -10,8 +10,12 @@ class CardTile extends StatefulWidget {
       required this.card,
       required this.onTap,
       required this.language,
-      this.fill});
+      this.fill,
+      this.compact = false});
   final Color? fill;
+
+  /// Small cells (the phone core grid): less padding, smaller label.
+  final bool compact;
   final SymbolCard card;
   final VoidCallback onTap;
   final String language;
@@ -28,6 +32,7 @@ class _CardTileState extends State<CardTile> {
     final label = widget.card.labels[widget.language] ?? widget.card.labels['en'] ?? '';
     final textOnly =
         widget.card.photoPath == null && widget.card.symbolAsset == null;
+    final compact = widget.compact;
     return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),
       onTapCancel: () => setState(() => _pressed = false),
@@ -40,23 +45,23 @@ class _CardTileState extends State<CardTile> {
           border: Border.all(color: BoloTheme.cardBorder, width: 2),
           borderRadius: BorderRadius.circular(16),
         ),
-        padding: const EdgeInsetsDirectional.all(12),
+        padding: EdgeInsetsDirectional.all(compact ? 4 : 12),
         child: textOnly
             ? Center(
                 child: Text(label,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 24,
+                    style: TextStyle(
+                        fontSize: compact ? 16 : 24,
                         fontWeight: FontWeight.w600,
                         color: BoloTheme.text),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis))
             : Column(children: [
                 Expanded(child: _image()),
-                const SizedBox(height: 8),
+                SizedBox(height: compact ? 2 : 8),
                 Text(label,
-                    style: const TextStyle(
-                        fontSize: 20,
+                    style: TextStyle(
+                        fontSize: compact ? 14 : 20,
                         fontWeight: FontWeight.w600,
                         color: BoloTheme.text),
                     maxLines: 1,
