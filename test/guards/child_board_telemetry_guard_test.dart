@@ -7,21 +7,22 @@ import 'package:flutter_test/flutter_test.dart';
 const _forbidden = ['telemetry_service', 'telemetry', 'firebase', 'analytics'];
 
 void main() {
-  test('nothing under lib/features/board/ references telemetry or analytics',
-      () {
-    final boardDir = Directory('lib/features/board');
-    expect(boardDir.existsSync(), isTrue,
-        reason: 'flutter test must run from the repo root');
-    final offenders = <String>[];
-    for (final f in boardDir.listSync(recursive: true).whereType<File>()) {
-      if (!f.path.endsWith('.dart')) continue;
-      final content = f.readAsStringSync().toLowerCase();
-      if (_forbidden.any(content.contains)) {
-        offenders.add(f.path);
+  for (final dir in ['lib/features/board', 'lib/features/core_board']) {
+    test('nothing under $dir/ references telemetry or analytics', () {
+      final boardDir = Directory(dir);
+      expect(boardDir.existsSync(), isTrue,
+          reason: 'flutter test must run from the repo root');
+      final offenders = <String>[];
+      for (final f in boardDir.listSync(recursive: true).whereType<File>()) {
+        if (!f.path.endsWith('.dart')) continue;
+        final content = f.readAsStringSync().toLowerCase();
+        if (_forbidden.any(content.contains)) {
+          offenders.add(f.path);
+        }
       }
-    }
-    expect(offenders, isEmpty,
-        reason: 'The child board must stay event-free. '
-            'Move the instrumentation to a parent-mode call site: $offenders');
-  });
+      expect(offenders, isEmpty,
+          reason: 'The child board must stay event-free. '
+              'Move the instrumentation to a parent-mode call site: $offenders');
+    });
+  }
 }

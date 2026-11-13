@@ -1,0 +1,31 @@
+# Smoke: Core words board. Parent picks it + child gender; child builds a sentence.
+# Build with a short gate so Maestro's longPressOn (~1s) clears it:
+#   flutter run --dart-define=BOLO_GATE_MS=800   (then: maestro test .maestro/core-board-smoke.yaml)
+# On iOS the AppBar back is tapped by its "Back" label; on Android `- back` would
+# also work but "Back" is the same on both, so one flow serves both.
+# "I", "want", "more" are level-1 home words and "food"/"hungry" are level 1 on
+# both the phone and the tablet layout.
+appId: com.mdotadil.bolo
+---
+- launchApp:
+    clearState: true
+- longPressOn:
+    id: "grownup-gate"
+- assertVisible: "Parent mode"
+- tapOn: "Core words"
+- assertVisible: "Is your child a boy or a girl?"
+- tapOn: "Girl"
+- tapOn: "Back"
+- tapOn: "I"
+- tapOn: "want"
+- tapOn: "food"
+- tapOn: "hungry"
+# the sentence bar holds the three words and the home grid is back
+- assertVisible: "I"
+- assertVisible: "want"
+- assertVisible: "hungry"
+- assertVisible: "more"
+- tapOn: "Delete last word"
+- assertNotVisible: "hungry"
+- tapOn: "Clear"
+- assertNotVisible: "want"
