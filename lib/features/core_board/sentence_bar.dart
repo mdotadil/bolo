@@ -27,7 +27,7 @@ class SentenceBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 64,
+      height: 84,
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 4),
       decoration: const BoxDecoration(
         color: BoloTheme.card,
@@ -65,33 +65,32 @@ class SentenceBar extends StatelessWidget {
     final image = _image(w);
     return Container(
       margin: const EdgeInsetsDirectional.only(end: 6),
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 2),
+      constraints: const BoxConstraints(maxWidth: 96),
       decoration: BoxDecoration(
         color: BoloTheme.card,
         border: Border.all(color: BoloTheme.cardBorder, width: 2),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (image != null)
-          Tooltip(
-              message: label, child: SizedBox(width: 44, height: 44, child: image))
-        else
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: BoloTheme.text)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (image != null) SizedBox(width: 40, height: 40, child: image),
+        Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, color: BoloTheme.text)),
       ]),
     );
   }
 
   Widget? _image(SymbolCard w) {
     final photo = w.photoPath;
+    final asset = w.symbolAsset;
     if (photo != null) {
       return Image.file(File(photo),
-          fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink());
+          fit: BoxFit.cover, errorBuilder: (_, _, _) => asset == null
+              ? const SizedBox.shrink()
+              : SvgPicture.asset(asset));
     }
-    final asset = w.symbolAsset;
     return asset == null ? null : SvgPicture.asset(asset);
   }
 }

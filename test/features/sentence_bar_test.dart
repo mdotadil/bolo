@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bolo/features/core_board/sentence.dart';
 import 'package:bolo/features/core_board/sentence_bar.dart';
@@ -70,5 +71,32 @@ void main() {
     expect(find.text('انا'), findsOneWidget);
     expect(t.getTopLeft(find.text('انا')).dx,
         greaterThan(t.getTopLeft(find.text('اريد')).dx));
+  });
+
+  testWidgets('picture chips show picture and label; missing photo falls back',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SentenceBar(
+          words: const [
+            SymbolCard(
+                id: 'e',
+                labels: {'en': 'eat'},
+                symbolAsset: 'assets/symbols/angry.svg'),
+            SymbolCard(
+                id: 'p', labels: {'en': 'mum'}, photoPath: '/no/such/file.jpg'),
+          ],
+          language: 'en',
+          onSpeak: () {},
+          onDeleteLast: () {},
+          onClear: () {},
+          trailing: const SizedBox(),
+        ),
+      ),
+    ));
+    await t.pump();
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.text('eat'), findsOneWidget);
+    expect(find.text('mum'), findsOneWidget);
   });
 }
