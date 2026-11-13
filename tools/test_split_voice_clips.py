@@ -20,6 +20,13 @@ class SplitVoiceClipsTest(unittest.TestCase):
         self.assertEqual(lists["ur.f"], [("tired", "تھک گئی")])
         self.assertNotIn("en.f", lists)
 
+    def test_core_board_goes_first_so_gendered_labels_win(self):
+        names = [path.name for path in svc.BOARDS]
+        self.assertEqual(names, ["core_board.json", "default_board.json"])
+        lists = svc.build_lists(svc.load_words(svc.BOARDS))
+        self.assertIn("tired", [word_id for word_id, _ in lists["en"]])
+        self.assertTrue(lists["fr.f"] and lists["ar.f"])
+
     def test_speech_is_the_gaps_between_silences(self):
         segments = svc.speech_segments([(0.4, 1.2), (1.6, 2.4)], 2.8, pad=0)
         self.assertEqual(segments, [(0.0, 0.4), (1.2, 1.6), (2.4, 2.8)])

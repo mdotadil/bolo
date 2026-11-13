@@ -30,7 +30,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BOARDS = [REPO_ROOT / "assets" / "board" / name
-          for name in ("default_board.json", "core_board.json")]
+          for name in ("core_board.json", "default_board.json")]
 VOICE_DIR = REPO_ROOT / "assets" / "voice"
 LANGUAGES = ["en", "ur", "ar", "fr", "es"]
 STOPS = ".!?؟۔"
