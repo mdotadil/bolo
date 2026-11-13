@@ -9,7 +9,9 @@ class CardTile extends StatefulWidget {
       {super.key,
       required this.card,
       required this.onTap,
-      required this.language});
+      required this.language,
+      this.fill});
+  final Color? fill;
   final SymbolCard card;
   final VoidCallback onTap;
   final String language;
@@ -24,6 +26,8 @@ class _CardTileState extends State<CardTile> {
   @override
   Widget build(BuildContext context) {
     final label = widget.card.labels[widget.language] ?? widget.card.labels['en'] ?? '';
+    final textOnly =
+        widget.card.photoPath == null && widget.card.symbolAsset == null;
     return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),
       onTapCancel: () => setState(() => _pressed = false),
@@ -32,22 +36,32 @@ class _CardTileState extends State<CardTile> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         decoration: BoxDecoration(
-          color: _pressed ? BoloTheme.cardPressed : BoloTheme.card,
+          color: _pressed ? BoloTheme.cardPressed : (widget.fill ?? BoloTheme.card),
           border: Border.all(color: BoloTheme.cardBorder, width: 2),
           borderRadius: BorderRadius.circular(16),
         ),
         padding: const EdgeInsetsDirectional.all(12),
-        child: Column(children: [
-          Expanded(child: _image()),
-          const SizedBox(height: 8),
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: BoloTheme.text),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
-        ]),
+        child: textOnly
+            ? Center(
+                child: Text(label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                        color: BoloTheme.text),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis))
+            : Column(children: [
+                Expanded(child: _image()),
+                const SizedBox(height: 8),
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: BoloTheme.text),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+              ]),
       ),
     );
   }
