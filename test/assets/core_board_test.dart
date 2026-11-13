@@ -210,8 +210,8 @@ void main() {
   test('core words have pictures: 120+, every thing word, every folder', () {
     expect(vocab.words.where((w) => w.symbolAsset != null).length,
         greaterThanOrEqualTo(120));
-    // Mulberry has no fitting picture for these two; word-on-colour instead.
-    const noPicture = {'lassi', 'hide-and-seek'};
+    // Mulberry has no fitting picture for these; word-on-colour instead.
+    const noPicture = {'lassi', 'hide-and-seek', 'mosque', 'ice'};
     for (final w in vocab.words
         .where((w) => w.type == WordType.thing && !noPicture.contains(w.id))) {
       expect(w.symbolAsset, isNotNull, reason: w.id);
