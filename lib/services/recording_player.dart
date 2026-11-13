@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -42,16 +44,36 @@ class AudioplayersRecordingPlayer implements RecordingPlayer {
   Future<void> playAssetAndWait(String assetKey) =>
       _andWait(() => playAsset(assetKey));
 
+  Completer<void>? _pending;
+
+  /// Finishes on natural completion, on [stop] (audioplayers fires no
+  /// completion event for it), or after 10 s, whichever comes first.
   Future<void> _andWait(Future<void> Function() start) async {
+    final pending = Completer<void>();
+    _pending?.complete();
+    _pending = pending;
     // Subscribe before starting so a short clip can't finish unseen.
-    final done = _player.onPlayerComplete.first
-        .timeout(const Duration(seconds: 10), onTimeout: () {});
-    await start();
-    await done;
+    final sub = _player.onPlayerComplete.listen((_) {
+      if (!pending.isCompleted) pending.complete();
+    });
+    final timer = Timer(const Duration(seconds: 10), () {
+      if (!pending.isCompleted) pending.complete();
+    });
+    try {
+      await start();
+      await pending.future;
+    } finally {
+      timer.cancel();
+      await sub.cancel();
+      if (identical(_pending, pending)) _pending = null;
+    }
   }
 
   @override
-  Future<void> stop() => _player.stop();
+  Future<void> stop() async {
+    _pending?.complete();
+    await _player.stop();
+  }
 }
 
 final recordingPlayerProvider = Provider<RecordingPlayer>(

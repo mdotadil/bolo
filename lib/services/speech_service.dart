@@ -54,9 +54,10 @@ class FlutterTtsAdapter implements Tts {
   Future<void> speak(String text) => _tts.speak(text);
   @override
   Future<void> speakAndWait(String text) async {
-    await _tts.awaitSpeakCompletion(true);
     try {
-      await _tts.speak(text);
+      await _tts.awaitSpeakCompletion(true);
+      await _tts.speak(text).timeout(const Duration(seconds: 10),
+          onTimeout: () {});
     } finally {
       await _tts.awaitSpeakCompletion(false);
     }
@@ -119,6 +120,18 @@ class SpeechService {
 
   /// New speech always interrupts everything; nothing queues.
   Future<void> stopAll() async {
+    _generation++;
+    await _halt();
+  }
+
+  /// Bumped by every [stopAll]; a word-by-word sentence gives up when it moves.
+  int _generation = 0;
+
+  /// A sentence's own words must not bump the generation, or the sentence
+  /// would think it was interrupted.
+  Future<void> _interrupt(bool ownWord) => ownWord ? _halt() : stopAll();
+
+  Future<void> _halt() async {
     await _player.stop();
     await _tts.stop();
   }
@@ -134,6 +147,13 @@ class SpeechService {
   /// otherwise the words' recordings/clips/TTS played one after another.
   Future<void> speakSentence(List<SymbolCard> cards,
       {required String language, bool female = false}) async {
+    try {
+      await _speakSentence(cards, language, female);
+    } catch (_) {} // calm silence, never an error
+  }
+
+  Future<void> _speakSentence(
+      List<SymbolCard> cards, String language, bool female) async {
     if (cards.isEmpty) return;
     var voice = false;
     try {
@@ -147,9 +167,14 @@ class SpeechService {
       return;
     }
     await stopAll();
+    final generation = _generation;
     for (var i = 0; i < cards.length; i++) {
-      if (i > 0) await _delay(const Duration(milliseconds: 300));
+      if (i > 0) {
+        await _delay(const Duration(milliseconds: 300));
+        if (_generation != generation) return;
+      }
       await _speakCard(cards[i], language, female: female, wait: true);
+      if (_generation != generation) return;
     }
   }
 
@@ -161,7 +186,7 @@ class SpeechService {
     if (relative != null) {
       final file = File('${_docsDir.path}/$relative');
       if (file.existsSync()) {
-        await stopAll();
+        await _interrupt(wait);
         await (wait ? _player.playAndWait(file.path) : _player.play(file.path));
         return;
       }
@@ -189,7 +214,7 @@ class SpeechService {
         .where(clips.contains)
         .firstOrNull;
     if (key == null) return false;
-    await stopAll();
+    await _interrupt(wait);
     await (wait ? _player.playAssetAndWait(key) : _player.playAsset(key));
     return true;
   }
@@ -201,7 +226,7 @@ class SpeechService {
   }
 
   Future<void> _speak(String text, String language, bool wait) async {
-    await stopAll();
+    await _interrupt(wait);
     await _tts.setLanguage(_ttsTag[language] ?? 'en-US');
     await (wait ? _tts.speakAndWait(text) : _tts.speak(text));
   }

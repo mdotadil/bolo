@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bolo/models/board.dart';
@@ -218,6 +219,40 @@ void main() {
       await s.speakSentence([i, want], language: 'en');
     });
 
+    test('a new tap during a word stops the rest of the sentence', () async {
+      tts.unavailable.add('ur-PK');
+      final waiting = _StopReleasesPlayer();
+      final s = SpeechService(tts, waiting,
+          docsDir: tmp, delay: (d) async => delays.add(d),
+          bundledClips: () async => {
+                'assets/voice/ur/a.mp3',
+                'assets/voice/ur/b.mp3',
+                'assets/voice/ur/c.mp3',
+              });
+      final done = s.speakSentence([
+        for (final id in ['a', 'b', 'c'])
+          SymbolCard(id: id, labels: {'en': id, 'ur': id})
+      ], language: 'ur');
+      while (waiting.calls.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      await s.stopAll();
+      await done;
+      expect(waiting.calls.where((c) => c.startsWith('assetWait:')),
+          ['assetWait:assets/voice/ur/a.mp3']);
+      expect(delays, isEmpty);
+    });
+
+    test('player errors never escape speakSentence', () async {
+      tts.unavailable.add('ur-PK');
+      final s = SpeechService(tts, _ThrowingPlayer(),
+          docsDir: tmp, delay: (_) async {},
+          bundledClips: () async => {'assets/voice/ur/a.mp3'});
+      await s.speakSentence([
+        const SymbolCard(id: 'a', labels: {'en': 'a', 'ur': 'a'})
+      ], language: 'ur');
+    });
+
     test('empty list does nothing', () async {
       await speech.speakSentence([], language: 'en');
       expect(tts.calls, isEmpty);
@@ -229,4 +264,24 @@ void main() {
 class _ThrowingAvailability extends FakeTts {
   @override
   Future<bool> isLanguageAvailable(String tag) async => throw StateError('x');
+}
+
+/// Waits only finish when stop() is called, like a clip that never completes.
+class _StopReleasesPlayer extends FakePlayer {
+  Completer<void>? _release;
+  @override
+  Future<void> playAssetAndWait(String key) async {
+    calls.add('assetWait:$key');
+    await (_release = Completer<void>()).future;
+  }
+
+  @override
+  Future<void> stop() async {
+    _release?.complete();
+  }
+}
+
+class _ThrowingPlayer extends FakePlayer {
+  @override
+  Future<void> playAssetAndWait(String key) async => throw StateError('x');
 }
