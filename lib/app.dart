@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'features/board/board_screen.dart';
+import 'features/board_home.dart';
 import 'theme.dart';
 
 class BoloApp extends StatelessWidget {
@@ -10,6 +10,6 @@ class BoloApp extends StatelessWidget {
         title: 'Bolo',
         debugShowCheckedModeBanner: false,
         theme: boloThemeData(),
-        home: const BoardScreen(),
+        home: const BoardHome(),
       );
 }
