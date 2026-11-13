@@ -18,7 +18,7 @@ const _size = {GridClass.tablet: (10, 6), GridClass.phone: (8, 4)};
 
 const _homeLevelCounts = {
   GridClass.tablet: [25, 40, 60],
-  GridClass.phone: [17, 24, 32],
+  GridClass.phone: [18, 24, 32],
 };
 
 const _levelOneFolders = {
@@ -152,7 +152,8 @@ void main() {
               _homeLevelCounts[grid]![n - 1],
               reason: 'level $n');
         }
-        for (final id in _topWords) {
+        // all-done sits on both homes too; it is level 1 by controller ruling.
+        for (final id in [..._topWords, 'all-done']) {
           expect(home.map((e) => e.ref), contains(id), reason: id);
           expect(vocab.word(id)!.level, 1, reason: id);
         }
