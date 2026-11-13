@@ -1,4 +1,7 @@
+import 'dart:convert';
+import 'dart:ui' show Size;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bolo/models/grid_class.dart';
 import 'package:bolo/models/board.dart';
 
 void main() {
@@ -51,7 +54,7 @@ void main() {
         activeLanguage: 'ur');
 
     final decoded = Board.fromJson(board.toJson());
-    expect(decoded.version, 3);
+    expect(decoded.version, 4);
     expect(decoded.activeLanguage, 'ur');
     expect(decoded.categories.single.cards.single.recordings['ur'],
         'recordings/eat_ur.m4a');
@@ -66,7 +69,7 @@ void main() {
         ]}
       ]
     });
-    expect(board.version, 3); // fromJson always normalizes to current version
+    expect(board.version, 4); // fromJson always normalizes to current version
     expect(board.activeLanguage, 'en');
     expect(board.categories.single.cards.single.recordings, isEmpty);
   });
@@ -81,5 +84,77 @@ void main() {
 
   test('supportedLanguages is the closed five-language list, in UI order', () {
     expect(supportedLanguages, ['en', 'ur', 'ar', 'fr', 'es']);
+  });
+
+  test('v4 round trip keeps core fields', () {
+    final b = Board(
+      speechRate: 0.45,
+      categories: const [],
+      boardStyle: BoardStyle.core,
+      childGender: ChildGender.girl,
+      coreLevel: 2,
+      core: const CoreState(
+        hiddenIds: {'go'},
+        customWords: [
+          CoreCustomWord(
+              id: 'c1',
+              folderId: 'f',
+              labels: {'en': 'cat'},
+              photoPath: 'p.jpg',
+              slots: {GridClass.phone: (1, 2)}),
+        ],
+        recordings: {
+          'go': {'en': 'recordings/go-en.m4a'}
+        },
+      ),
+    );
+    final d = Board.fromJson(jsonDecode(jsonEncode(b.toJson())));
+    expect(d.boardStyle, BoardStyle.core);
+    expect(d.childGender, ChildGender.girl);
+    expect(d.coreLevel, 2);
+    expect(d.core.hiddenIds, {'go'});
+    final w = d.core.customWords.single;
+    expect(w.id, 'c1');
+    expect(w.folderId, 'f');
+    expect(w.labels, {'en': 'cat'});
+    expect(w.photoPath, 'p.jpg');
+    expect(w.slots, {GridClass.phone: (1, 2)});
+    expect(d.core.recordings, {
+      'go': {'en': 'recordings/go-en.m4a'}
+    });
+  });
+
+  test('v3 json defaults', () {
+    final b = Board.fromJson({'version': 3, 'speechRate': 0.45, 'categories': []});
+    expect(b.boardStyle, BoardStyle.simple);
+    expect(b.childGender, isNull);
+    expect(b.coreLevel, 1);
+    expect(b.core.hiddenIds, isEmpty);
+    expect(b.version, 4);
+  });
+
+  test('coreLevel clamps', () {
+    expect(Board.fromJson({'coreLevel': 0, 'categories': []}).coreLevel, 1);
+    expect(Board.fromJson({'coreLevel': 9, 'categories': []}).coreLevel, 3);
+  });
+
+  test('recordingsFor prefers the simple card', () {
+    const b = Board(speechRate: 0.45, categories: [
+      BoardCategory(id: 'w', names: {'en': 'W'}, cards: [
+        SymbolCard(id: 'eat', labels: {'en': 'eat'}, recordings: {'en': 'a'}),
+      ]),
+    ], core: CoreState(recordings: {
+      'eat': {'en': 'b'},
+      'go': {'en': 'c'},
+    }));
+    expect(b.recordingsFor('eat'), {'en': 'a'});
+    expect(b.recordingsFor('go'), {'en': 'c'});
+    expect(b.recordingsFor('nope'), isEmpty);
+  });
+
+  test('gridClassFor', () {
+    expect(gridClassFor(const Size(800, 360)), GridClass.phone);
+    expect(gridClassFor(const Size(1280, 800)), GridClass.tablet);
+    expect(gridClassFor(const Size(600, 1000)), GridClass.tablet);
   });
 }

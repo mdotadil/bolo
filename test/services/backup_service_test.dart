@@ -245,7 +245,7 @@ void main() {
     final board = jsonDecode(
             File('${newDocs.path}/board.json').readAsStringSync())
         as Map<String, dynamic>;
-    expect(board['version'], 3);
+    expect(board['version'], 4);
     final wants = (board['categories'] as List).single as Map<String, dynamic>;
     expect(wants.containsKey('moreCards'), isFalse);
     final cards = wants['cards'] as List;

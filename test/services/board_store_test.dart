@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bolo/models/board.dart';
 import 'package:bolo/services/board_store.dart';
 
 const _defaultJson =
@@ -76,7 +77,7 @@ void main() {
         loadDefault: () => rootBundle.loadString('assets/board/default_board.json'));
     final board = await store.load();
 
-    expect(board.version, 3);
+    expect(board.version, 4);
     expect(board.activeLanguage, 'en');
     final wants = board.categories.single;
     // order and hidden preserved exactly; the default's former more-cards
@@ -96,7 +97,7 @@ void main() {
     expect(wants.cards[2].photoPath, '/old/photos/b.jpg');
     // migrated file persisted
     final raw = jsonDecode(File('${tmp.path}/board.json').readAsStringSync());
-    expect(raw['version'], 3);
+    expect(raw['version'], 4);
   });
 
   test(
@@ -107,7 +108,7 @@ void main() {
         loadDefault: () => rootBundle.loadString('assets/board/default_board.json'));
     final board = await store.load();
 
-    expect(board.version, 3);
+    expect(board.version, 4);
     final wants = board.categories.single;
     // The file's own moreCards win and are folded in, appended at the end,
     // in order -- nothing is lost, and the default's backfill never kicks
@@ -123,7 +124,7 @@ void main() {
     final raw = jsonDecode(File('${tmp.path}/board.json').readAsStringSync())
         as Map<String, dynamic>;
     final wantsRaw = (raw['categories'] as List).single as Map<String, dynamic>;
-    expect(raw['version'], 3);
+    expect(raw['version'], 4);
     expect(wantsRaw.containsKey('moreCards'), isFalse);
     expect([for (final c in wantsRaw['cards'] as List) (c as Map)['id']],
         ['eat', 'drink', 'want-eat', 'want-water']);
@@ -140,5 +141,43 @@ void main() {
     final first = await store.load();
     final second = await store.load();
     expect(jsonEncode(second.toJson()), jsonEncode(first.toJson()));
+  });
+
+  test('v3 file upgrades to v4 unchanged', () async {
+    final def = Board.fromJson(
+        jsonDecode(await rootBundle.loadString('assets/board/default_board.json'))
+            as Map<String, dynamic>);
+    final raw = def.toJson();
+    raw['version'] = 3;
+    raw.remove('boardStyle');
+    raw.remove('coreLevel');
+    raw.remove('core');
+    final cards = ((raw['categories'] as List)[0] as Map)['cards'] as List;
+    (cards.firstWhere((c) => (c as Map)['id'] == 'drink') as Map)['hidden'] = true;
+    (cards.firstWhere((c) => (c as Map)['id'] == 'eat') as Map)['recordings'] = {
+      'en': 'recordings/eat_en.m4a'
+    };
+    cards.add({
+      'id': 'custom-1',
+      'labels': {'en': 'blanket'},
+      'photoPath': '/p/b.jpg'
+    });
+    File('${tmp.path}/board.json').writeAsStringSync(jsonEncode(raw));
+    final s = BoardStore(tmp,
+        loadDefault: () => rootBundle.loadString('assets/board/default_board.json'));
+    final b = await s.load();
+    final cat0 = b.categories.first;
+    expect([for (final c in b.categories) c.id],
+        [for (final c in def.categories) c.id]);
+    expect([for (final c in cat0.cards) c.id],
+        [for (final c in cards) (c as Map)['id']]);
+    expect(cat0.cards.firstWhere((c) => c.id == 'drink').hidden, isTrue);
+    expect(cat0.cards.firstWhere((c) => c.id == 'eat').recordings,
+        {'en': 'recordings/eat_en.m4a'});
+    expect(cat0.cards.last.photoPath, '/p/b.jpg');
+    expect(b.boardStyle, BoardStyle.simple);
+    expect(
+        jsonDecode(File('${tmp.path}/board.json').readAsStringSync())['version'],
+        4);
   });
 }
