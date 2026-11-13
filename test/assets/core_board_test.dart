@@ -17,9 +17,22 @@ const _folderIds = {
 const _size = {GridClass.tablet: (10, 6), GridClass.phone: (8, 4)};
 
 const _homeLevelCounts = {
-  GridClass.tablet: [24, 40, 60],
-  GridClass.phone: [16, 24, 32],
+  GridClass.tablet: [25, 40, 60],
+  GridClass.phone: [17, 24, 32],
 };
+
+const _levelOneFolders = {
+  'folder:food', 'folder:drinks', 'folder:body', 'folder:play', 'folder:people',
+};
+
+// Body needs at level 1: a child must be able to say these from day one.
+const _levelOneBodyWords = ['toilet', 'hurts', 'sick'];
+
+const _sharedIds = [
+  'eat', 'drink', 'water', 'more', 'all-done', 'play', 'help', 'stop',
+  'toilet', 'happy', 'sad', 'angry', 'scared', 'tired', 'outside',
+  'ball', 'book', 'music', 'tv',
+];
 
 const _topWords = [
   'i', 'want', 'go', 'more', 'stop', 'help',
@@ -143,20 +156,30 @@ void main() {
           expect(home.map((e) => e.ref), contains(id), reason: id);
           expect(vocab.word(id)!.level, 1, reason: id);
         }
-        if (grid == GridClass.phone) {
-          expect(
-            {
-              for (final e in home)
-                if (e.ref.startsWith('folder:') && levelOf(e.ref) == 1) e.ref,
-            },
-            {'folder:food', 'folder:drinks', 'folder:play', 'folder:people'},
-          );
+        expect(
+          {
+            for (final e in home)
+              if (e.ref.startsWith('folder:') && levelOf(e.ref) == 1) e.ref,
+          },
+          _levelOneFolders,
+        );
+      });
+
+      test('toilet, it hurts and I feel sick are level 1 in the body folder',
+          () {
+        final body = layout.pages['body']!.map((e) => e.ref);
+        for (final id in _levelOneBodyWords) {
+          expect(body, contains(id), reason: id);
+          expect(vocab.word(id)!.level, 1, reason: id);
         }
       });
     });
   }
 
   test('words shared with the Simple board keep its id and exact labels', () {
+    for (final id in _sharedIds) {
+      expect(vocab.word(id), isNotNull, reason: '$id must stay a shared id');
+    }
     var shared = 0;
     for (final card in simple.categories.expand((c) => c.cards)) {
       final w = vocab.word(card.id);
