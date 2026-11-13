@@ -5,6 +5,7 @@ import '../parent/hold_to_open.dart';
 import '../parent/parent_screen.dart';
 import 'board_providers.dart';
 import 'card_tile.dart';
+import 'empty_slot.dart';
 
 class BoardScreen extends ConsumerWidget {
   const BoardScreen({super.key});
@@ -22,8 +23,7 @@ class BoardScreen extends ConsumerWidget {
           error: (_, _) => const SizedBox.expand(),
           data: (board) {
             final category = board.categories[selected];
-            final cards =
-                category.cards.where((c) => !c.hidden).toList(growable: false);
+            final cards = category.cards; // hidden ones render as blank slots
             return Column(children: [
               Align(
                 alignment: AlignmentDirectional.topEnd,
@@ -42,13 +42,15 @@ class BoardScreen extends ConsumerWidget {
                     crossAxisSpacing: 12,
                   ),
                   itemCount: cards.length,
-                  itemBuilder: (context, i) => CardTile(
-                    card: cards[i],
-                    language: board.activeLanguage,
-                    onTap: () => ref
-                        .read(boardNotifierProvider.notifier)
-                        .speakAndCount(cards[i]),
-                  ),
+                  itemBuilder: (context, i) => cards[i].hidden
+                      ? const EmptySlot()
+                      : CardTile(
+                          card: cards[i],
+                          language: board.activeLanguage,
+                          onTap: () => ref
+                              .read(boardNotifierProvider.notifier)
+                              .speakAndCount(cards[i]),
+                        ),
                 ),
               ),
               _CategoryTabs(

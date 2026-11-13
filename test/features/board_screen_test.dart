@@ -72,6 +72,26 @@ void main() {
   // can't await that chain without deadlocking (see parent_screen_test.dart's
   // comment for the full explanation of why). Run the notifier call through
   // tester.runAsync, then leave that zone before touching the widget tree.
+  testWidgets('hiding a card leaves a blank slot, other cards keep their spot',
+      (tester) async {
+    await pumpBoard(tester);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(BoardScreen)));
+    Future<void> toggle(String id) async {
+      await tester.runAsync(() async {
+        await container.read(boardNotifierProvider.notifier).toggleHidden(id);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pump();
+    }
+
+    await toggle('drink'); // fixture hides it; show it so it has a spot
+    final before = tester.getTopLeft(find.text('drink'));
+    await toggle('eat');
+    expect(find.text('eat'), findsNothing);
+    expect(tester.getTopLeft(find.text('drink')), before);
+  });
+
   testWidgets('labels follow activeLanguage', (tester) async {
     await pumpBoard(tester); // fixture activeLanguage stays 'en'
     final ctx = tester.element(find.byType(BoardScreen));
