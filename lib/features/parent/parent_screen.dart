@@ -335,16 +335,23 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
     ),
   );
 
+  /// The layout this device draws (phone if that class has none).
+  GridLayout _deviceLayout(CoreVocab vocab) =>
+      vocab.layouts[gridClassFor(MediaQuery.sizeOf(context))] ??
+      vocab.layouts[GridClass.phone]!;
+
   /// Core words grouped by Home then each folder, with record and hide.
   List<Widget> _coreWords(Board board) {
     final vocab = ref.watch(coreVocabProvider).valueOrNull;
     if (vocab == null) return const [];
     final lang = board.activeLanguage;
     final words = {for (final w in vocab.words) w.id: w};
-    final layout = vocab.layouts[GridClass.phone]!;
+    final layout = _deviceLayout(vocab);
     final pages = [
       ('home', 'Home'),
-      for (final f in vocab.folders) (f.id, f.labels[lang] ?? f.labels['en']!),
+      for (final f in vocab.folders)
+        if (layout.pages.containsKey(f.id))
+          (f.id, f.labels[lang] ?? f.labels['en']!),
     ];
     return [
       Padding(
@@ -409,16 +416,19 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
 
   Future<void> _addCoreWord(CoreVocab vocab) async {
     final messenger = ScaffoldMessenger.of(context);
+    final layout = _deviceLayout(vocab);
+    final lang = ref.read(boardNotifierProvider).value?.activeLanguage ?? 'en';
     final folder = await showDialog<String>(
       context: context,
       builder: (c) => SimpleDialog(
         title: const Text('Which folder?'),
         children: [
           for (final f in vocab.folders)
-            SimpleDialogOption(
+            if (layout.pages.containsKey(f.id))
+              SimpleDialogOption(
               key: ValueKey('pick-folder-${f.id}'),
               onPressed: () => Navigator.of(c).pop(f.id),
-              child: Text(f.labels['en']!),
+              child: Text(f.labels[lang] ?? f.labels['en']!),
             ),
         ],
       ),
@@ -441,6 +451,9 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
               vocab: vocab,
             );
         if (!ok) {
+          try {
+            File(path).deleteSync(); // nothing saved: do not orphan the photo
+          } catch (_) {}
           messenger.showSnackBar(
             const SnackBar(content: Text('This folder is full.')),
           );

@@ -301,6 +301,39 @@ void main() {
       expect(find.byKey(const ValueKey('rec-label-en')), findsNothing);
     });
 
+    testWidgets('tablet lists only folders its layout has', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const split = '''
+{"words":[{"id":"go","type":"action","level":1,"labels":{"en":"go"}},
+ {"id":"big","type":"describe","level":2,"labels":{"en":"big"}}],
+ "folders":[{"id":"more","type":"little","level":2,"labels":{"en":"more words"}}],
+ "layouts":{
+  "phone":{"cols":2,"rows":1,"pages":{"home":[["go",0,0],["folder:more",0,1]],
+    "more":[["home",0,0],["big",0,1]]}},
+  "tablet":{"cols":3,"rows":1,"pages":{"home":[["go",0,0],["big",0,1]]}}}}
+''';
+      await tester.pumpWidget(ProviderScope(overrides: [
+        boardStoreProvider.overrideWithValue(
+            BoardStore(tmp, loadDefault: () async => coreBoard)),
+        ttsProvider.overrideWithValue(tts),
+        recordingPlayerProvider.overrideWithValue(FakePlayer()),
+        docsDirProvider.overrideWithValue(tmp),
+        settingsStoreProvider.overrideWithValue(SettingsStore(tmp)),
+        coreVocabSourceProvider.overrideWithValue(() async => split),
+        photoPickerProvider.overrideWithValue(_Picker()),
+      ], child: const MaterialApp(home: ParentScreen())));
+      await tester.pumpAndSettle();
+      expect(find.text('more words'), findsNothing);
+      final home = tester.getTopLeft(find.text('Home')).dy;
+      expect(tester.getTopLeft(find.byKey(const ValueKey('row-big'))).dy,
+          greaterThan(home));
+      await tester.tap(find.byKey(const ValueKey('add-core-word')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('pick-folder-more')), findsNothing);
+    });
+
     testWidgets('full folder says so and saves nothing', (tester) async {
       tester.view.physicalSize = const Size(800, 4000);
       tester.view.devicePixelRatio = 1;
@@ -316,6 +349,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('add-card-gallery')));
       await tester.pumpAndSettle();
       expect(find.text('This folder is full.'), findsOneWidget);
+      expect(File('${tmp.path}/photos/fake.jpg').existsSync(), isFalse);
       expect(boardOf(tester).core.customWords.length, 1);
     });
   });
@@ -325,5 +359,5 @@ class _Picker implements PhotoPicker {
   @override
   Future<String?> pickPhoto(
           {required bool fromCamera, required Directory saveDir}) async =>
-      '${saveDir.path}/fake.jpg';
+      (File('${saveDir.path}/fake.jpg')..writeAsBytesSync([1])).path;
 }
