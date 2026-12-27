@@ -92,6 +92,24 @@ Future<void> excludeCachesFromBackup(
 bool get _ourModelIsActive =>
     FlutterEdgeAi.activeModelSpec?.files.first.filename == _installedName;
 
+/// For the steps after a full download: when one fails or is cancelled the file
+/// goes, because the parent has no Remove button for it.
+Future<void> orUninstall(
+  Future<void> Function() steps,
+  Future<void> Function() uninstall,
+) async {
+  try {
+    await steps();
+  } catch (_) {
+    try {
+      await uninstall();
+    } catch (_) {
+      // The first error is the one to report.
+    }
+    rethrow;
+  }
+}
+
 /// Drops think blocks, one that never closes included.
 String stripThinking(String text) =>
     text.replaceAll(RegExp(r'<think>[\s\S]*?(</think>|$)'), '');
@@ -104,6 +122,10 @@ class EdgeAiFillModel implements FillModel {
   /// Ends when the last generation does: one runs at a time.
   Future<void> _turn = Future.value();
   CancelToken? _cancel;
+
+  /// Ends when the last install does, its uninstall included: that must not
+  /// take the file from a retry.
+  Future<void> _install = Future.value();
 
   Future<void> _init() => _ready ??=
       FlutterEdgeAi.initialize(
@@ -125,8 +147,17 @@ class EdgeAiFillModel implements FillModel {
   }
 
   @override
-  Future<void> install(void Function(int percent) onProgress) async {
+  Future<void> install(void Function(int percent) onProgress) {
     final cancel = _cancel = CancelToken();
+    final done = _install.then((_) => _runInstall(onProgress, cancel));
+    _install = done.then((_) {}, onError: (_) {});
+    return done;
+  }
+
+  Future<void> _runInstall(
+    void Function(int percent) onProgress,
+    CancelToken cancel,
+  ) async {
     await _init();
     final builder = FlutterEdgeAi.installModel(
       // Not qwen3: the plugin would append " /no_think" to the user text, which lowers answer quality (measured 2026-12-28).
@@ -148,13 +179,15 @@ class EdgeAiFillModel implements FillModel {
         .withProgress((percent) => onProgress(percent.clamp(0, 99)))
         .withCancelToken(cancel)
         .install(activate: false);
-    final path = await FlutterEdgeAi.getModelPath(_installedName);
-    if (!await matchesSha256(path, aiModelSha256)) {
-      await FlutterEdgeAi.uninstallModel(_installedName);
-      throw StateError('The model file does not match its SHA-256');
-    }
-    cancel.throwIfCancelled();
-    await FlutterEdgeAi.activateModel(installed.installationId);
+    await orUninstall(() async {
+      final path = await FlutterEdgeAi.getModelPath(_installedName);
+      if (!await matchesSha256(path, aiModelSha256)) {
+        throw StateError('The model file does not match its SHA-256');
+      }
+      cancel.throwIfCancelled();
+      await FlutterEdgeAi.activateModel(installed.installationId);
+      cancel.throwIfCancelled(); // a Cancel during the activation
+    }, () => FlutterEdgeAi.uninstallModel(_installedName));
     onProgress(100);
   }
 
@@ -164,7 +197,8 @@ class EdgeAiFillModel implements FillModel {
   @override
   Future<void> remove() async {
     await _init();
-    // Not awaited: a load that hangs must not hang the remove.
+    // Not awaited: the uninstall below waits for a load in flight and closes
+    // the model itself.
     _model?.then((model) => model.close()).ignore();
     _model = null;
     _loaded = false;

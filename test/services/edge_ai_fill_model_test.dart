@@ -53,6 +53,35 @@ void main() {
     );
   });
 
+  group('orUninstall', () {
+    var uninstalls = 0;
+    setUp(() => uninstalls = 0);
+    Future<void> uninstall() async => uninstalls++;
+
+    test('keeps the file when every step works', () async {
+      await orUninstall(() async {}, uninstall);
+      expect(uninstalls, 0);
+    });
+
+    test('a failed step uninstalls and still throws', () async {
+      await expectLater(
+        orUninstall(() async => throw StateError('step'), uninstall),
+        throwsStateError,
+      );
+      expect(uninstalls, 1);
+    });
+
+    test('a failed uninstall does not hide the first error', () async {
+      await expectLater(
+        orUninstall(
+          () async => throw StateError('step'),
+          () async => throw Exception('uninstall'),
+        ),
+        throwsStateError,
+      );
+    });
+  });
+
   test('stripThinking', () {
     expect(stripThinking('<think>hm</think>I am hungry.'), 'I am hungry.');
     expect(stripThinking('I am hungry.'), 'I am hungry.');
