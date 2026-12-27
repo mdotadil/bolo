@@ -9,6 +9,7 @@ import 'package:bolo/features/core_board/fill_ai.dart';
 import 'package:bolo/features/core_board/fill_providers.dart';
 import 'package:bolo/features/core_board/sentence.dart';
 import 'package:bolo/models/board.dart';
+import 'package:bolo/services/ai_support.dart';
 import 'package:bolo/services/board_store.dart';
 import 'package:bolo/services/settings_store.dart';
 import '../support/fakes.dart';
@@ -55,6 +56,7 @@ void main() {
     bool withModel = true,
     SettingsStore? settings,
     String? rules,
+    Future<bool> Function()? supported,
   }) async {
     final store = settings ?? SettingsStore(tmp);
     await store.save(Settings(sentenceFill: fill));
@@ -69,6 +71,9 @@ void main() {
         ),
         fillRulesSourceProvider.overrideWithValue((_) async => rules),
         if (withModel) fillModelProvider.overrideWithValue(model),
+        aiSupportedProvider.overrideWith(
+          (ref) => (supported ?? () async => true)(),
+        ),
       ],
     );
     await container.read(settingsProvider.future);
@@ -160,6 +165,7 @@ void main() {
   test('one answer at a time', () async {
     await start();
     add('I');
+    add('need');
     await pause();
     add('want');
     await pause();
@@ -169,7 +175,7 @@ void main() {
     model.complete(0, 'I.');
     await tick();
     expect(model.calls, hasLength(2));
-    expect(model.calls.last.words, 'I want go');
+    expect(model.calls.last.words, 'I need want go');
   });
 
   test('the marker is set during the first load and cleared after', () async {
@@ -277,11 +283,76 @@ void main() {
   });
 
   test('guardAnswer', () {
-    expect(guardAnswer('I want to go.\nExtra', 3), 'I want to go.');
-    expect(guardAnswer('  ', 1), isNull);
+    final park = ['I', 'want', 'go', 'park'];
+    expect(
+      guardAnswer('I want to go to the park.\nExtra', park),
+      'I want to go to the park.',
+    );
+    final milk = ['I', 'not', 'want', 'milk'];
+    expect(
+      guardAnswer("I don't want milk.", milk, keep: ['not']),
+      "I don't want milk.",
+    );
+    expect(
+      guardAnswer('I don’t want milk.', milk, keep: ['not']),
+      'I don’t want milk.',
+    );
+    expect(guardAnswer('I want milk.', milk, keep: ['not']), isNull);
+    expect(guardAnswer('Where is the ball?', ['where', 'mom']), isNull);
+    expect(
+      guardAnswer('Mom says she is going home.', ['where', 'mom']),
+      isNull,
+    );
+    expect(
+      guardAnswer('Je veux aller au parc.', [
+        'moi',
+        'je veux',
+        'aller',
+        'parc',
+      ]),
+      'Je veux aller au parc.',
+    );
+    expect(guardAnswer('  ', ['go']), isNull);
     final ten = List.filled(10, 'go').join(' ');
-    expect(guardAnswer(ten, 2), ten);
-    expect(guardAnswer('$ten go', 2), isNull);
+    expect(guardAnswer(ten, ['go', 'go']), ten);
+    expect(guardAnswer('$ten go', ['go', 'go']), isNull);
+  });
+
+  test('a dropped "not" leaves the plain words', () async {
+    await start();
+    ['I', 'not', 'want', 'milk'].forEach(add);
+    await pause();
+    model.complete(0, 'I want milk.');
+    await tick();
+    expect(line(), 'I not want milk');
+  });
+
+  test('one tile: no AI request', () async {
+    await start();
+    add('I');
+    await pause();
+    expect(model.calls, isEmpty);
+    expect(line(), 'I');
+  });
+
+  test('AI on an unsupported phone: rules, and no request', () async {
+    await start(rules: _rules, supported: () async => false);
+    addAll();
+    await pause();
+    expect(line(), 'I want to go');
+    expect(model.calls, isEmpty);
+    expect(
+      container.read(settingsProvider).value!.sentenceFill,
+      SentenceFill.ai,
+    );
+  });
+
+  test('AI with a failed support check: rules, and no request', () async {
+    await start(rules: _rules, supported: () async => throw Exception('no'));
+    addAll();
+    await pause();
+    expect(line(), 'I want to go');
+    expect(model.calls, isEmpty);
   });
 
   test('fillPrompt', () {

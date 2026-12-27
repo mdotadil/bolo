@@ -13,6 +13,7 @@ import 'package:bolo/features/core_board/core_vocab_provider.dart';
 import 'package:bolo/features/core_board/fill_ai.dart';
 import 'package:bolo/features/core_board/fill_providers.dart';
 import 'package:bolo/features/core_board/sentence.dart';
+import 'package:bolo/services/ai_support.dart';
 import 'package:bolo/services/board_store.dart';
 import 'package:bolo/services/recording_player.dart';
 import 'package:bolo/services/settings_store.dart';
@@ -133,6 +134,7 @@ void main() {
           coreVocabSourceProvider.overrideWithValue(() async => vocab),
           clockProvider.overrideWithValue(() => now),
           fillModelProvider.overrideWithValue(model ?? FakeFillModel()),
+          aiSupportedProvider.overrideWith((ref) async => true),
         ],
         child: const MaterialApp(home: CoreBoardScreen()),
       ),
@@ -384,8 +386,9 @@ void main() {
     }
   });
 
-  testWidgets('restored word with only a tablet slot draws in a free cell',
-      (t) async {
+  testWidgets('restored word with only a tablet slot draws in a free cell', (
+    t,
+  ) async {
     await pump(
       t,
       board: _board(
@@ -429,9 +432,7 @@ void main() {
   group('sentence line', () {
     final lineBox = find.byKey(const ValueKey('sentence-line'));
     String line(WidgetTester t) => t
-        .widget<Text>(
-          find.descendant(of: lineBox, matching: find.byType(Text)),
-        )
+        .widget<Text>(find.descendant(of: lineBox, matching: find.byType(Text)))
         .data!;
 
     Future<void> tapWords(WidgetTester t) async {
@@ -478,8 +479,9 @@ void main() {
     });
 
     testWidgets('Off: no line and plain speech', (t) async {
-      File('${tmp.path}/settings.json')
-          .writeAsStringSync('{"sentenceFill":"off"}');
+      File(
+        '${tmp.path}/settings.json',
+      ).writeAsStringSync('{"sentenceFill":"off"}');
       final store = SettingsStore(tmp);
       await t.runAsync(store.load); // as main() does before runApp
       await pump(t, settings: store, settle: false);
@@ -512,9 +514,9 @@ void main() {
       expect(line(t), 'I want to go');
       // not awaited: the board save is real I/O and never completes here
       unawaited(
-        ProviderScope.containerOf(t.element(find.byType(CoreBoardScreen)))
-            .read(boardNotifierProvider.notifier)
-            .setActiveLanguage('ur'),
+        ProviderScope.containerOf(
+          t.element(find.byType(CoreBoardScreen)),
+        ).read(boardNotifierProvider.notifier).setActiveLanguage('ur'),
       );
       await t.pumpAndSettle();
       expect(line(t), 'I want جاتا');

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../services/ai_support.dart';
 import '../../services/settings_store.dart';
 import '../board/board_providers.dart';
 import 'fill_providers.dart';
@@ -87,11 +88,21 @@ const _prompts = {
   );
 }
 
-/// First line, trimmed. null when empty or longer than 2 * tiles + 6 words.
-String? guardAnswer(String raw, int tiles) {
+/// The answer's first line, trimmed. null (use the plain words) when it is
+/// empty, longer than 2 * tiles + 6 words, leaves out more than
+/// (tiles - 1) ~/ 2 of the tapped [labels], or leaves out any of [keep].
+String? guardAnswer(
+  String raw,
+  List<String> labels, {
+  Iterable<String> keep = const [],
+}) {
   final line = raw.trim().split('\n').first.trim();
   if (line.isEmpty) return null;
-  return line.split(RegExp(r'\s+')).length > 2 * tiles + 6 ? null : line;
+  if (line.split(RegExp(r'\s+')).length > 2 * labels.length + 6) return null;
+  final said = line.toLowerCase().replaceAll(RegExp("n['’]t"), ' not');
+  bool missing(String label) => !said.contains(label.toLowerCase());
+  if (labels.where(missing).length > (labels.length - 1) ~/ 2) return null;
+  return keep.any(missing) ? null : line;
 }
 
 class AiFillRequest {
@@ -99,12 +110,16 @@ class AiFillRequest {
     required this.key,
     required this.language,
     required this.words,
-    required this.tiles,
+    required this.labels,
+    required this.keep,
   });
   final String key;
   final String language;
   final String words;
-  final int tiles;
+  final List<String> labels;
+
+  /// Labels the answer must not leave out: a dropped "not" says the opposite.
+  final List<String> keep;
 
   @override
   bool operator ==(Object other) => other is AiFillRequest && other.key == key;
@@ -112,22 +127,29 @@ class AiFillRequest {
   int get hashCode => key.hashCode;
 }
 
-/// null: the setting is not AI, or the bar is empty.
+/// null: the setting is not AI, the phone cannot run it, or under two tiles.
 final aiFillRequestProvider = Provider<AiFillRequest?>((ref) {
   final setting = ref.watch(
     settingsProvider.select((s) => s.valueOrNull?.sentenceFill),
   );
   if (setting != SentenceFill.ai) return null;
+  if (ref.watch(aiSupportedProvider).valueOrNull != true) return null;
   final cards = ref.watch(sentenceProvider);
   final board = ref.watch(boardNotifierProvider).valueOrNull;
-  if (board == null || cards.isEmpty) return null;
+  if (board == null || cards.length < 2) return null;
   final language = board.activeLanguage;
   return AiFillRequest(
     key:
         '$language|${board.childGender?.name}|${cards.map((c) => c.id).join(',')}',
     language: language,
     words: plainSentence(cards, language),
-    tiles: cards.length,
+    labels: [
+      for (final c in cards) plainSentence([c], language),
+    ],
+    keep: [
+      for (final c in cards)
+        if (c.id == 'not' || c.id == 'no') plainSentence([c], language),
+    ],
   );
 });
 
@@ -215,7 +237,7 @@ class AiFillNotifier extends Notifier<AiFill?> {
       );
       // An answer that outlived a remove says nothing about the next load.
       _loaded = removals == _removals;
-      final text = guardAnswer(raw, request.tiles);
+      final text = guardAnswer(raw, request.labels, keep: request.keep);
       if (text != null && ref.read(aiFillRequestProvider)?.key == request.key) {
         state = AiFill(request.key, text);
       }

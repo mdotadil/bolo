@@ -1,21 +1,27 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../features/core_board/fill_ai.dart';
 
-const aiModelFile = 'Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm';
-const aiModelBytes = 584417280;
+const aiModelFile = 'Qwen3-0.6B.litertlm';
+const aiModelBytes = 613722264;
+const aiModelSha256 =
+    'c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108';
 const aiModelUrl =
-    'https://github.com/mdotadil/bolo/releases/download/models-1/$aiModelFile';
+    'https://huggingface.co/litert-community/Qwen3-0.6B/resolve/'
+    '8d42ab5f1db14cad987fac57aeb17d070f9e180d/$aiModelFile';
 
 /// An answer that also has to load the model, and every later one.
 const aiLoadTimeout = Duration(seconds: 60);
 const aiAnswerTimeout = Duration(seconds: 15);
 
-// shortcut: a model file from the documents folder, for device checks while the model is not hosted; delete once aiModelUrl serves it.
+// shortcut: a model file from the documents folder, with no size or hash check, to try other models on a device; delete once the model is settled.
 const _localModelFile = String.fromEnvironment('BOLO_AI_MODEL_FILE');
 const _installedName = _localModelFile == '' ? aiModelFile : _localModelFile;
 
@@ -33,6 +39,32 @@ const _installedName = _localModelFile == '' ? aiModelFile : _localModelFile;
   ].join('\n'),
   user: '$words ->',
 );
+
+/// Streams the file, off the UI isolate: it is far too big to read at once.
+Future<bool> matchesSha256(String path, String expected) => Isolate.run(
+  () async =>
+      (await sha256.bind(File(path).openRead()).first).toString() == expected,
+);
+
+/// The engine writes caches named after the model, about as large as it, into
+/// the support directory. Uninstall leaves them.
+Future<void> deleteModelCaches(Directory support, String modelFile) async {
+  final base = modelFile.replaceFirst(RegExp(r'\.[^.]*$'), '');
+  await for (final entry in support.list(followLinks: false)) {
+    if (entry is! File || !entry.uri.pathSegments.last.startsWith(base)) {
+      continue;
+    }
+    try {
+      await entry.delete();
+    } catch (_) {
+      // The others still go.
+    }
+  }
+}
+
+/// Only [install] activates, after the file check, so ours means checked.
+bool get _ourModelIsActive =>
+    FlutterEdgeAi.activeModelSpec?.files.first.filename == _installedName;
 
 class EdgeAiFillModel implements FillModel {
   Future<void>? _ready;
@@ -54,9 +86,10 @@ class EdgeAiFillModel implements FillModel {
   @override
   Future<bool> isInstalled() async {
     await _init();
-    // A file without an active model cannot load: install activates it again.
+    // A file that is not the active model has not passed its check: install
+    // checks and activates it, without a second download.
     return await FlutterEdgeAi.isModelInstalled(_installedName) &&
-        FlutterEdgeAi.hasActiveModel();
+        _ourModelIsActive;
   }
 
   @override
@@ -64,7 +97,7 @@ class EdgeAiFillModel implements FillModel {
     final cancel = _cancel = CancelToken();
     await _init();
     final builder = FlutterEdgeAi.installModel(
-      modelType: ModelType.gemmaIt,
+      modelType: ModelType.qwen3,
       fileType: ModelFileType.litertlm,
     );
     if (_localModelFile != '') {
@@ -76,11 +109,20 @@ class EdgeAiFillModel implements FillModel {
       onProgress(100);
       return;
     }
-    await builder
+    final installed = await builder
         .fromNetwork(aiModelUrl, expectedSize: aiModelBytes)
-        .withProgress(onProgress)
+        // 100 is for a checked, active model.
+        .withProgress((percent) => onProgress(percent.clamp(0, 99)))
         .withCancelToken(cancel)
-        .install();
+        .install(activate: false);
+    final path = await FlutterEdgeAi.getModelPath(_installedName);
+    if (!await matchesSha256(path, aiModelSha256)) {
+      await FlutterEdgeAi.uninstallModel(_installedName);
+      throw StateError('The model file does not match its SHA-256');
+    }
+    cancel.throwIfCancelled();
+    await FlutterEdgeAi.activateModel(installed.installationId);
+    onProgress(100);
   }
 
   @override
@@ -93,7 +135,18 @@ class EdgeAiFillModel implements FillModel {
     _model?.then((model) => model.close()).ignore();
     _model = null;
     _loaded = false;
-    await FlutterEdgeAi.uninstallModel(_installedName);
+    try {
+      await FlutterEdgeAi.uninstallModel(_installedName);
+    } finally {
+      try {
+        await deleteModelCaches(
+          await getApplicationSupportDirectory(),
+          _installedName,
+        );
+      } catch (_) {
+        // A cache left behind must not fail the remove.
+      }
+    }
   }
 
   Future<InferenceModel> _load() => _model ??= _open();
@@ -101,6 +154,7 @@ class EdgeAiFillModel implements FillModel {
   Future<InferenceModel> _open() async {
     try {
       await _init();
+      if (!_ourModelIsActive) throw StateError('No checked model');
       // 1024 is the smallest context the engine takes.
       final model = await FlutterEdgeAi.getActiveModel(maxTokens: 1024);
       _loaded = _model != null; // false when a remove came in between
@@ -134,6 +188,7 @@ class EdgeAiFillModel implements FillModel {
         temperature: 0,
         topK: 1,
         maxOutputTokens: 48,
+        enableThinking: false,
         systemInstruction: messages.system,
       );
       try {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/board.dart';
 import '../../models/core_vocab.dart';
+import '../../services/ai_support.dart';
 import '../../services/settings_store.dart';
 import '../board/board_providers.dart';
 import 'core_vocab_provider.dart';
@@ -69,10 +70,15 @@ List<FillToken> fillTokens(
 /// What Speak will say. null: the setting is Off (no line, today's bar and
 /// speech).
 final fillLineProvider = Provider<String?>((ref) {
-  final setting =
+  var setting =
       ref.watch(settingsProvider).valueOrNull?.sentenceFill ??
       SentenceFill.rules;
   if (setting == SentenceFill.off) return null;
+  // A restore can bring "ai" to a phone that cannot run it: it gets the rules.
+  if (setting == SentenceFill.ai &&
+      ref.watch(aiSupportedProvider).valueOrNull != true) {
+    setting = SentenceFill.rules;
+  }
   final cards = ref.watch(sentenceProvider);
   final board = ref.watch(boardNotifierProvider).valueOrNull;
   final language = board?.activeLanguage ?? 'en';
