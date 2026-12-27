@@ -1,0 +1,24 @@
+# Smoke: whole-sentence line. Level 2 (places folder), the line shows the tapped
+# tiles as a sentence and follows Delete last word.
+# Build with a short gate so Maestro's longPressOn (~1s) clears it:
+#   flutter run --dart-define=BOLO_GATE_MS=800   (then: maestro test .maestro/sentence-fill-smoke.yaml)
+appId: com.mdotadil.bolo
+---
+- launchApp:
+    clearState: true
+- longPressOn:
+    id: "grownup-gate"
+- assertVisible: "Parent mode"
+- tapOn: "Core words"
+- assertVisible: "Is your child a boy or a girl?"
+- tapOn: "Girl"
+- tapOn: "2"
+- tapOn: "Back"
+- tapOn: "I"
+- tapOn: "want"
+- tapOn: "go"
+- tapOn: "places"
+- tapOn: "park"
+- assertVisible: "I want to go to the park"
+- tapOn: "Delete last word"
+- assertVisible: "I want to go"
