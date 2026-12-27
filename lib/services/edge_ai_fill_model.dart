@@ -66,6 +66,10 @@ Future<void> deleteModelCaches(Directory support, String modelFile) async {
 bool get _ourModelIsActive =>
     FlutterEdgeAi.activeModelSpec?.files.first.filename == _installedName;
 
+/// Drops think blocks, one that never closes included.
+String stripThinking(String text) =>
+    text.replaceAll(RegExp(r'<think>[\s\S]*?(</think>|$)'), '');
+
 class EdgeAiFillModel implements FillModel {
   Future<void>? _ready;
   Future<InferenceModel>? _model;
@@ -97,7 +101,8 @@ class EdgeAiFillModel implements FillModel {
     final cancel = _cancel = CancelToken();
     await _init();
     final builder = FlutterEdgeAi.installModel(
-      modelType: ModelType.qwen3,
+      // Not qwen3: the plugin would append " /no_think" to the user text, which lowers answer quality (measured 2026-12-28).
+      modelType: ModelType.general,
       fileType: ModelFileType.litertlm,
     );
     if (_localModelFile != '') {
@@ -202,7 +207,7 @@ class EdgeAiFillModel implements FillModel {
           if (part is TextResponse) text.write(part.token);
         }
         check();
-        return text.toString();
+        return stripThinking(text.toString());
       } finally {
         await opened.close();
       }

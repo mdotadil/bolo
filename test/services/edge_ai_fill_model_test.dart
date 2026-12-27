@@ -53,6 +53,13 @@ void main() {
     );
   });
 
+  test('stripThinking', () {
+    expect(stripThinking('<think>hm</think>I am hungry.'), 'I am hungry.');
+    expect(stripThinking('I am hungry.'), 'I am hungry.');
+    expect(stripThinking('<think>never closes'), '');
+    expect(stripThinking('A<think>x</think>B<think>y</think>C'), 'ABC');
+  });
+
   // No binding and no plugin here: a native call would throw.
   test('constructing touches nothing', () {
     expect(EdgeAiFillModel.new, returnsNormally);
