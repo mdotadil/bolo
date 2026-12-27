@@ -118,6 +118,17 @@ Rule sets are data: one JSON file per language under `assets/fill/` (`en.json`, 
 
 ### AI engine
 
+> **Changed on 2026-12-28, after running the real engine.** Where this box and the text under it differ, the box wins.
+>
+> - **Model.** The 584 MB Gemma 3 1B file answers badly on this engine: 2 of 10 English test sentences, whatever the prompt. The 7 of 10 in the first test came from a different, larger copy (806 MB) that this engine cannot load. The app now uses **Qwen3 0.6B**: `Qwen3-0.6B.litertlm`, 613,722,264 bytes, SHA-256 `c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108`, Apache License 2.0, from `litert-community/Qwen3-0.6B` on Hugging Face. Gemma 4 E2B (2,482 MB, Apache 2.0) scores best in every language and is the upgrade if Adil wants the bigger download. Scores are in the appendix.
+> - **Hosting.** The Qwen3 file needs no login, so the app downloads it straight from Hugging Face. The address is pinned to commit `8d42ab5f1db14cad987fac57aeb17d070f9e180d`. No GitHub release, no Gemma terms, no notice file. The About page and ATTRIBUTION.md name Qwen3 (Alibaba Cloud) and its Apache 2.0 licence.
+> - **File check.** After the download the app checks the file's SHA-256 against the value above and only then makes it the active model. A file that does not match is deleted and the download counts as failed.
+> - **Prompt.** The plugin sends everything staged for a turn as one user message. So the three examples are lines in the system instruction (`words -> sentence`) and the user message is `words ->`.
+> - **Guard.** On top of the length rule, the answer is thrown away (plain words used) when it leaves out more than (tiles - 1) / 2 of the tapped words, rounded down, or leaves out a tapped "not" or "no". English "n't" counts as "not". The AI is asked only when two or more tiles are tapped.
+> - **Storage.** The engine writes a cache file about as large as the model beside the app's files (602 MB for Qwen3 0.6B on the CPU), so AI uses about 1.2 GB of disk. Remove deletes the cache too. The cache is kept out of Android phone backup.
+> - **Phones that cannot run AI.** If the saved setting is AI on such a phone (for example after a restore), the app behaves as Rules and never calls the engine.
+> - **Privacy text.** It names huggingface.co as the place the model comes from.
+
 **Plugin.** `flutter_edge_ai` with the `flutter_edge_ai_litertlm` engine (pub.dev, publisher sashadenisov.dev). This is the renamed `flutter_gemma`, whose last release says it is frozen and points here. Facts read from the packages on 2026-12-27:
 
 - iOS minimum 15.0, the same as Bolo. iOS needs `use_frameworks! :linkage => :static` in the Podfile (Bolo has plain `use_frameworks!`), and large models may need the increased-memory entitlements.
@@ -298,3 +309,16 @@ Note, 2026-12-28: the plugin sends everything staged for a turn as one user mess
 | Arabic | أين كرة | أين الكرة؟ |
 
 The 30 test sentences and both models' answers are in `tools/fill_spike/out-270m.txt` and `tools/fill_spike/out-1b.txt`. `tools/fill_spike/test.py` reruns them against a local `llama-server`.
+
+### Measured again on the real engine (2026-12-28)
+
+The first test ran a different copy of the model on a different engine, so its scores did not carry over. These scores come from the engine the app ships, with the prompt shape the app sends, on the same 30 sentences plus 10 French and 10 Spanish ones. Each cell is: exact answers / other answers shown / thrown away by the guard, out of 10.
+
+| Model | Download | English | Urdu | Arabic | French | Spanish |
+|---|---|---|---|---|---|---|
+| Gemma 3 1B 4-bit (first choice, dropped) | 584 MB | 0/6/4 | 0/7/3 | 2/4/4 | not run | not run |
+| **Qwen3 0.6B (chosen)** | 614 MB | 7/3/0 | 1/1/8 | 6/2/2 | 2/2/6 | 5/3/2 |
+| Qwen3 1.7B 4-bit | 977 MB | 5/3/2 | 0/10/0 | 4/6/0 | not run | not run |
+| Gemma 4 E2B | 2,482 MB | 9/1/0 | 3/6/1 | 6/2/2 | 7/1/2 | 8/1/1 |
+
+Urdu from the small model is mostly thrown away by the guard, so an Urdu child on AI mostly sees plain words. The Urdu rules are the better choice there. All answers are in `tools/fill_spike/out-litert.txt`. `tools/fill_spike/litert_bench.dart` reruns the test and says how at its top.

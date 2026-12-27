@@ -1,0 +1,287 @@
+{
+ "SYSTEM": "A child taps picture-board words. Turn the words into one short, natural sentence in {lang}. Keep every word's meaning. Add only small grammar words. Do not add new ideas. Reply with the sentence only.",
+ "SHOTS": {
+  "English": [
+   [
+    "I want drink juice",
+    "I want to drink juice."
+   ],
+   [
+    "you happy",
+    "You are happy."
+   ],
+   [
+    "where ball",
+    "Where is the ball?"
+   ]
+  ],
+  "Urdu": [
+   [
+    "میں چاہیے پانی",
+    "مجھے پانی چاہیے۔"
+   ],
+   [
+    "آپ خوش",
+    "آپ خوش ہیں۔"
+   ],
+   [
+    "کہاں گیند",
+    "گیند کہاں ہے؟"
+   ]
+  ],
+  "Arabic": [
+   [
+    "أنا أريد شرب عصير",
+    "أنا أريد أن أشرب عصيرًا."
+   ],
+   [
+    "أنت سعيد",
+    "أنت سعيد."
+   ],
+   [
+    "أين كرة",
+    "أين الكرة؟"
+   ]
+  ],
+  "French": [
+   [
+    "moi je veux boire jus",
+    "Je veux boire du jus."
+   ],
+   [
+    "toi content",
+    "Tu es content."
+   ],
+   [
+    "où ballon",
+    "Où est le ballon ?"
+   ]
+  ],
+  "Spanish": [
+   [
+    "yo quiero beber jugo",
+    "Yo quiero beber jugo."
+   ],
+   [
+    "tú feliz",
+    "Tú estás feliz."
+   ],
+   [
+    "dónde pelota",
+    "¿Dónde está la pelota?"
+   ]
+  ]
+ },
+ "CASES": {
+  "English": [
+   [
+    "I want go park",
+    "I want to go to the park."
+   ],
+   [
+    "I hungry",
+    "I am hungry."
+   ],
+   [
+    "where mom",
+    "Where is mom?"
+   ],
+   [
+    "I not want milk",
+    "I do not want milk."
+   ],
+   [
+    "open bottle",
+    "Open the bottle."
+   ],
+   [
+    "I want eat apple",
+    "I want to eat an apple."
+   ],
+   [
+    "I like play ball",
+    "I like to play ball."
+   ],
+   [
+    "more water",
+    "More water."
+   ],
+   [
+    "he tired",
+    "He is tired."
+   ],
+   [
+    "I want go toilet",
+    "I want to go to the toilet."
+   ]
+  ],
+  "Urdu": [
+   [
+    "میں چاہیے جانا پارک",
+    "مجھے پارک جانا ہے۔"
+   ],
+   [
+    "میں بھوک لگی ہے",
+    "مجھے بھوک لگی ہے۔"
+   ],
+   [
+    "کہاں امی",
+    "امی کہاں ہیں؟"
+   ],
+   [
+    "میں نہیں چاہیے دودھ",
+    "مجھے دودھ نہیں چاہیے۔"
+   ],
+   [
+    "کھولو بوتل",
+    "بوتل کھولو۔"
+   ],
+   [
+    "میں چاہیے کھانا سیب",
+    "مجھے سیب کھانا ہے۔"
+   ],
+   [
+    "میں پسند کھیلنا گیند",
+    "مجھے گیند کھیلنا پسند ہے۔"
+   ],
+   [
+    "اور پانی",
+    "اور پانی۔"
+   ],
+   [
+    "وہ تھکن ہو رہی ہے",
+    "اسے تھکن ہو رہی ہے۔"
+   ],
+   [
+    "میں چاہیے جانا ٹوائلٹ",
+    "مجھے ٹوائلٹ جانا ہے۔"
+   ]
+  ],
+  "Arabic": [
+   [
+    "أنا أريد أذهب الحديقة",
+    "أنا أريد أن أذهب إلى الحديقة."
+   ],
+   [
+    "أنا جوعان",
+    "أنا جوعان."
+   ],
+   [
+    "أين ماما",
+    "أين ماما؟"
+   ],
+   [
+    "أنا مو أريد حليب",
+    "أنا لا أريد حليب."
+   ],
+   [
+    "افتح قارورة",
+    "افتح القارورة."
+   ],
+   [
+    "أنا أريد أكل تفاح",
+    "أنا أريد أن آكل تفاحًا."
+   ],
+   [
+    "أنا أحب لعب كرة",
+    "أنا أحب لعب الكرة."
+   ],
+   [
+    "المزيد ماء",
+    "المزيد من الماء."
+   ],
+   [
+    "هو تعبان",
+    "هو تعبان."
+   ],
+   [
+    "أنا أريد أذهب الحمام",
+    "أنا أريد أن أذهب إلى الحمام."
+   ]
+  ],
+  "French": [
+   [
+    "moi je veux aller parc",
+    "Je veux aller au parc."
+   ],
+   [
+    "moi j'ai faim",
+    "J'ai faim."
+   ],
+   [
+    "où maman",
+    "Où est maman ?"
+   ],
+   [
+    "moi pas je veux lait",
+    "Je ne veux pas de lait."
+   ],
+   [
+    "ouvrir bouteille",
+    "Ouvre la bouteille."
+   ],
+   [
+    "moi je veux manger pomme",
+    "Je veux manger une pomme."
+   ],
+   [
+    "moi j'aime jouer ballon",
+    "J'aime jouer au ballon."
+   ],
+   [
+    "encore eau",
+    "Encore de l'eau."
+   ],
+   [
+    "lui fatigué",
+    "Il est fatigué."
+   ],
+   [
+    "moi je veux aller toilettes",
+    "Je veux aller aux toilettes."
+   ]
+  ],
+  "Spanish": [
+   [
+    "yo quiero ir parque",
+    "Yo quiero ir al parque."
+   ],
+   [
+    "yo tengo hambre",
+    "Yo tengo hambre."
+   ],
+   [
+    "dónde mamá",
+    "¿Dónde está mamá?"
+   ],
+   [
+    "yo no quiero leche",
+    "Yo no quiero leche."
+   ],
+   [
+    "abrir botella",
+    "Abre la botella."
+   ],
+   [
+    "yo quiero comer manzana",
+    "Yo quiero comer una manzana."
+   ],
+   [
+    "yo me gusta jugar pelota",
+    "Me gusta jugar a la pelota."
+   ],
+   [
+    "más agua",
+    "Más agua."
+   ],
+   [
+    "él cansado",
+    "Él está cansado."
+   ],
+   [
+    "yo quiero ir baño",
+    "Yo quiero ir al baño."
+   ]
+  ]
+ }
+}

@@ -1,0 +1,128 @@
+Measured 2026-12-28 with tools/fill_spike/litert_bench.dart (real engine, CPU, temperature 0, top-k 1).
+Each cell: exact answers / other answers shown / thrown away by the guard (plain words shown), out of 10.
+
+===== Gemma 3 1B 4-bit, 584 MB (first choice, dropped) =====
+exact/shown-other/plain English      Urdu         Arabic      
+arrow-sys        0/6/4        0/7/3        2/4/4       
+labels-sys       2/8/0        0/6/4        2/4/4       
+labels-sys-plain-user 1/7/2        0/8/2        2/4/4       
+all-user         1/9/0        0/5/5        2/4/4       
+sys+user-shots   1/9/0        0/5/5        2/4/4       
+turns(ref)       2/8/0        1/5/4        2/7/1       
+-- arrow-sys : answers shown that are not the ideal one (✗ = guard rejects, plain words shown)
+     I want go park               -> I want go park -> I want go park.
+   ✗ I hungry                     -> I want food -> I want food now.
+   ✗ where mom                    -> Mom says she's going home.
+     I not want milk              -> I don't want milk.
+   ✗ open bottle                  -> I want drink juice -> I want drink juice. / you happy -> You
+     I want eat apple             -> I want eat apple.
+     I like play ball             -> I like play ball.
+   ✗ more water                   -> I want water -> I want water. / you happy -> You are happy. 
+     he tired                     -> He tired **is tired.**
+     I want go toilet             -> I want go toilet.
+     میں چاہیے جانا پارک          -> میں چاہیے جانا پارک -> میں پارک جانا چاہیے۔
+     میں بھوک لگی ہے              -> میں بھوک لگی ہے।
+   ✗ کہاں امی                     -> میں چاہیے پانی -> مجھے پانی چاہیے۔ / آپ خوش -> آپ خوش ہیں۔
+     میں نہیں چاہیے دودھ          -> میں نہیں چاہیے دودھ۔
+   ✗ کھولو بوتل                   -> کھولو بوتل میں पानी ہے -> पानी میں بوتل میں पानी ہے
+     میں چاہیے کھانا سیب          -> میں چاہیے کھانا سیب۔
+     میں پسند کھیلنا گیند         -> میں پسند کھیلنا گیند ہے۔
+   ✗ اور پانی                     -> میں چاہیے پانی -> مجھے پانی چاہیے۔ / آپ خوش -> آپ خوش ہیں۔ /
+     وہ تھکن ہو رہی ہے            -> وہ تھکن ہو رہی ہے।
+     میں چاہیے جانا ٹوائلٹ        -> میں چاہیے جانا ٹوائلٹ۔
+     أنا أريد أذهب الحديقة        -> أنا أريد أن أذهب الحديقة.
+   ✗ أنا جوعان                    -> أنا جائع.
+   ✗ أنا مو أريد حليب             -> أنا لا أريد حليب.
+   ✗ افتح قارورة                  -> أنا أريد شرب عصير -> أنا أريد أن أشرب عصيرًا.
+     أنا أريد أكل تفاح            -> أنا أريد أن آكل تفاحة.
+     أنا أحب لعب كرة              -> أحب اللعب بالكرة.
+   ✗ المزيد ماء                   -> أنا أريد أن أشرب ماء -> أنا أريد أن أشرب الماء.
+     أنا أريد أذهب الحمام         -> أنا أريد أن أذهب الحمام.
+
+===== Qwen3 0.6B, 614 MB (chosen) =====
+exact/shown-other/plain English      Urdu         Arabic       French       Spanish     
+arrow-sys        7/3/0        1/1/8        6/2/2        2/2/6        5/3/2       
+labels-sys       8/2/0        0/9/1        3/4/3        2/5/3        6/3/1       
+labels-strict    7/3/0        1/8/1        3/5/2        2/4/4        5/3/2       
+arrow-strict     4/6/0        1/5/4        6/1/3        0/1/9        0/0/10      
+-- arrow-sys : answers shown that are not the ideal one (✗ = guard rejects, plain words shown)
+     I want go park               -> I want to go to park.
+     I not want milk              -> I don't want milk.
+     I want eat apple             -> I want to eat apple.
+   ✗ میں چاہیے جانا پارک          -> مجھے جانا پارک ہے۔
+     کہاں امی                     -> امی کہاں ہے؟
+   ✗ میں نہیں چاہیے دودھ          -> جی دودھ چاہیے۔
+   ✗ کھولو بوتل                   -> گیند کہاں ہے؟
+   ✗ میں چاہیے کھانا سیب          -> مجھے کھانا چاہیے۔
+   ✗ میں پسند کھیلنا گیند         -> گیند کھیلنا چاہیے۔
+   ✗ اور پانی                     -> گیند کہاں ہے؟
+   ✗ وہ تھکن ہو رہی ہے            -> گیند کہاں ہے؟
+   ✗ میں چاہیے جانا ٹوائلٹ        -> مجھے جانا ٹوائلٹ ہے۔
+   ✗ أنا مو أريد حليب             -> أنا أريد حليب.
+     افتح قارورة                  -> افتح قارورة.
+     أنا أريد أكل تفاح            -> أنا أريد أن أشرب تفاح.
+   ✗ المزيد ماء                   -> أين الكرة؟
+   ✗ moi j'ai faim                -> Je suis en train de manger.
+   ✗ où maman                     -> Où est la mère ?
+   ✗ moi pas je veux lait         -> Je veux boire du lait.
+   ✗ ouvrir bouteille             -> Ouverture bouteille.
+   ✗ moi j'aime jouer ballon      -> Je veux jouer du ballon.
+     encore eau                   -> Je veux boire encore de l'eau.
+   ✗ lui fatigué                  -> Où est le ballon ?
+     moi je veux aller toilettes  -> Je veux aller toilettes.
+     abrir botella                -> abrir la botella
+     yo quiero comer manzana      -> Yo quiero comer manzana.
+   ✗ yo me gusta jugar pelota     -> ¿Dónde está la pelota?
+   ✗ él cansado                   -> ¿Cómo estás?
+     yo quiero ir baño            -> Yo quiero ir baño.
+
+===== Qwen3 1.7B 4-bit, 977 MB =====
+exact/shown-other/plain English      Urdu         Arabic      
+arrow-sys        5/3/2        0/10/0       4/6/0       
+labels-sys       6/3/1        0/10/0       1/7/2       
+turns(ref)       10/0/0       1/9/0        3/6/1       
+-- arrow-sys : answers shown that are not the ideal one (✗ = guard rejects, plain words shown)
+   ✗ I hungry                     -> I want to eat food.
+   ✗ I not want milk              -> I want to drink milk.
+     open bottle                  -> open bottle.
+     I want eat apple             -> I want to eat apple.
+     more water                   -> more water -> More water.
+     میں چاہیے جانا پارک          -> میں چاہیے جانا پارک۔
+     میں بھوک لگی ہے              -> میں بھوک لگی ہے۔
+     کہاں امی                     -> کہاں امی ہیں؟
+     میں نہیں چاہیے دودھ          -> میں نہیں چاہیے دودھ ہے۔
+     کھولو بوتل                   -> کھولو بوتل ہے۔
+     میں چاہیے کھانا سیب          -> میں چاہیے کھانا سیب۔
+     میں پسند کھیلنا گیند         -> میں پسند کھیلنا گیند ہے۔
+     اور پانی                     -> اور پانی چاہیے۔
+     وہ تھکن ہو رہی ہے            -> وہ تھکن ہو رہی ہے۔
+     میں چاہیے جانا ٹوائلٹ        -> میں چاہیے جانا ٹوائلٹ۔
+     أنا أريد أذهب الحديقة        -> أنا أريد أن أذهب الحديقة.
+     أين ماما                     -> أين الماما؟
+     أنا مو أريد حليب             -> أنا مو أريد حليب.
+     افتح قارورة                  -> افتح قارورة.
+     أنا أريد أكل تفاح            -> أنا أريد أن أكل تفاح.
+     أنا أحب لعب كرة              -> أنا أحب أن ألعب كرة.
+
+===== Gemma 4 E2B, 2482 MB =====
+exact/shown-other/plain English      Urdu         Arabic       French       Spanish     
+arrow-sys        9/1/0        3/6/1        6/2/2        7/1/2        8/1/1       
+labels-sys       9/1/0        4/6/0        4/5/1        7/1/2        6/3/1       
+-- arrow-sys : answers shown that are not the ideal one (✗ = guard rejects, plain words shown)
+     more water                   -> I want more water.
+     میں چاہیے جانا پارک          -> میں پارک جانا چاہتا ہوں۔
+     کہاں امی                     -> امی کہاں ہے؟
+     میں چاہیے کھانا سیب          -> مجھے سیب کھانا چاہیے۔
+     میں پسند کھیلنا گیند         -> میں گیند سے کھیلنا پسند کرتا ہوں۔
+   ✗ اور پانی                     -> پانی کہاں ہے؟
+     وہ تھکن ہو رہی ہے            -> اسے تھکاوٹ ہو رہی ہے۔
+     میں چاہیے جانا ٹوائلٹ        -> مجھے ٹوائلٹ جانا چاہیے۔
+   ✗ أنا جوعان                    -> أنا جائع.
+   ✗ أنا مو أريد حليب             -> أنا لا أريد حليبًا.
+     أنا أحب لعب كرة              -> أنا أحب أن ألعب كرة.
+     المزيد ماء                   -> أريد المزيد من الماء.
+   ✗ ouvrir bouteille             -> Ouvre la bouteille.
+     encore eau                   -> Je veux encore de l'eau.
+   ✗ lui fatigué                  -> Il est fatigué.
+   ✗ abrir botella                -> Yo abro la botella.
+     más agua                     -> Yo quiero más agua.
