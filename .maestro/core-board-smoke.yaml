@@ -27,5 +27,8 @@ appId: com.mdotadil.bolo
 - assertVisible: "more"
 - tapOn: "Delete last word"
 - assertNotVisible: "hungry"
+# the sentence line ("I want") exists only while the bar holds words; the
+# "want" tile itself is always on the board, so it cannot prove the bar is empty
+- assertVisible: "I want"
 - tapOn: "Clear"
-- assertNotVisible: "want"
+- assertNotVisible: "I want"
