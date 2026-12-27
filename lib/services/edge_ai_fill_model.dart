@@ -8,6 +8,7 @@ import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../features/core_board/fill_ai.dart';
+import 'ai_support.dart';
 
 const aiModelFile = 'Qwen3-0.6B.litertlm';
 const aiModelBytes = 613722264;
@@ -47,19 +48,44 @@ Future<bool> matchesSha256(String path, String expected) => Isolate.run(
 );
 
 /// The engine writes caches named after the model, about as large as it, into
-/// the support directory. Uninstall leaves them.
-Future<void> deleteModelCaches(Directory support, String modelFile) async {
+/// the support directory.
+Stream<File> modelCacheFiles(Directory support, String modelFile) {
   final base = modelFile.replaceFirst(RegExp(r'\.[^.]*$'), '');
-  await for (final entry in support.list(followLinks: false)) {
-    if (entry is! File || !entry.uri.pathSegments.last.startsWith(base)) {
-      continue;
-    }
+  return support
+      .list(followLinks: false)
+      .where(
+        (entry) =>
+            entry is File && entry.uri.pathSegments.last.startsWith(base),
+      )
+      .cast<File>();
+}
+
+/// Uninstall leaves the caches.
+Future<void> deleteModelCaches(Directory support, String modelFile) async {
+  await for (final file in modelCacheFiles(support, modelFile)) {
     try {
-      await entry.delete();
+      await file.delete();
     } catch (_) {
       // The others still go.
     }
   }
+}
+
+/// Keeps the caches out of the iCloud and Finder backup. Android's backup
+/// rules already do. Best effort: never throws.
+Future<void> excludeCachesFromBackup(
+  Directory support,
+  String modelFile, {
+  required bool isIOS,
+}) async {
+  if (!isIOS) return;
+  try {
+    await deviceChannel.invokeMethod<void>('excludeFromBackup', {
+      'paths': [
+        await for (final file in modelCacheFiles(support, modelFile)) file.path,
+      ],
+    });
+  } catch (_) {}
 }
 
 /// Only [install] activates, after the file check, so ours means checked.
@@ -82,6 +108,8 @@ class EdgeAiFillModel implements FillModel {
   Future<void> _init() => _ready ??=
       FlutterEdgeAi.initialize(
         inferenceEngines: const [LiteRtLmEngine()],
+        // Two attempts in all: Hugging Face cannot resume, so on Android an attempt that passes 9 minutes starts again from zero.
+        maxDownloadRetries: 2,
       ).catchError((Object e) {
         _ready = null;
         throw e;
@@ -163,6 +191,16 @@ class EdgeAiFillModel implements FillModel {
       // 1024 is the smallest context the engine takes.
       final model = await FlutterEdgeAi.getActiveModel(maxTokens: 1024);
       _loaded = _model != null; // false when a remove came in between
+      // The load wrote the caches. Not awaited: no answer waits for this.
+      getApplicationSupportDirectory()
+          .then(
+            (support) => excludeCachesFromBackup(
+              support,
+              _installedName,
+              isIOS: Platform.isIOS,
+            ),
+          )
+          .ignore();
       return model;
     } catch (_) {
       _model = null;
