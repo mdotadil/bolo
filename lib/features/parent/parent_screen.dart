@@ -39,6 +39,7 @@ class ParentScreen extends ConsumerStatefulWidget {
 class _ParentScreenState extends ConsumerState<ParentScreen> {
   int _categoryIndex = 0;
   double? _pendingRate;
+  bool _aiDownloadFailed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -325,25 +326,28 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
     final settings = ref.watch(settingsProvider).value;
     final fill = settings?.sentenceFill ?? SentenceFill.rules;
     final supported = ref.watch(aiSupportedProvider).valueOrNull ?? false;
+    // A saved AI runs as Rules on a phone that cannot run it.
+    final shown =
+        fill == SentenceFill.ai && !supported ? SentenceFill.rules : fill;
     const small = TextStyle(fontSize: 12);
+    Widget note(String text, VoidCallback onOk) => Row(
+          children: [
+            Expanded(child: Text(text, style: small)),
+            TextButton(onPressed: onOk, child: const Text('OK')),
+          ],
+        );
     return [
       const Text('Whole sentences'),
       const SizedBox(height: 8),
       if (settings?.aiFellBack ?? false)
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'AI stopped the app last time, so Whole sentences is back on Rules.',
-                style: small,
-              ),
-            ),
-            TextButton(
-              onPressed: () =>
-                  ref.read(settingsProvider.notifier).clearAiFellBack(),
-              child: const Text('OK'),
-            ),
-          ],
+        note(
+          'AI stopped the app last time, so Whole sentences is back on Rules.',
+          () => ref.read(settingsProvider.notifier).clearAiFellBack(),
+        ),
+      if (settings?.aiModelMissing ?? false)
+        note(
+          'The AI model is not on this phone, so Whole sentences is back on Rules.',
+          () => ref.read(settingsProvider.notifier).clearAiModelMissing(),
         ),
       SegmentedButton<SentenceFill>(
         key: const ValueKey('fill-segments'),
@@ -356,11 +360,12 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
             enabled: supported,
           ),
         ],
-        selected: {fill},
+        selected: {shown},
         // So a tap on a selected AI reaches us: with no model it downloads.
         emptySelectionAllowed: true,
         onSelectionChanged: (s) {
-          final value = s.firstOrNull ?? fill;
+          setState(() => _aiDownloadFailed = false);
+          final value = s.firstOrNull ?? shown;
           if (value == SentenceFill.ai) {
             _pickAi();
           } else {
@@ -376,6 +381,12 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
         ),
       ),
       if (!supported) const Text('AI needs a newer phone.', style: small),
+      if (_aiDownloadFailed)
+        const Text(
+          'Download failed. Try again on fast Wi-Fi. '
+          'Whole sentences is unchanged.',
+          style: small,
+        ),
       if (ref.watch(_aiInstalledProvider).valueOrNull ?? false)
         TextButton(
           key: const ValueKey('ai-remove'),
@@ -388,7 +399,6 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
   Future<void> _pickAi() async {
     final model = ref.read(fillModelProvider);
     final settings = ref.read(settingsProvider.notifier);
-    final messenger = ScaffoldMessenger.of(context);
     var installed = false;
     try {
       installed = await model.isInstalled();
@@ -402,13 +412,7 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
         barrierDismissible: false,
         builder: (_) => _AiDownloadDialog(model),
       );
-      if (ok == false) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Download failed. Whole sentences is unchanged.'),
-          ),
-        );
-      }
+      if (ok == false && mounted) setState(() => _aiDownloadFailed = true);
       if (ok != true) return;
     }
     await settings.setSentenceFill(SentenceFill.ai);

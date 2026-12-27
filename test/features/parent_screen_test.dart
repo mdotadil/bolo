@@ -325,6 +325,8 @@ void main() {
       late FakeFillModel model;
       late SettingsStore store;
       setUp(() => model = FakeFillModel()..installed = false);
+      const failed = 'Download failed. Try again on fast Wi-Fi. '
+          'Whole sentences is unchanged.';
 
       Future<void> open(
         WidgetTester tester, {
@@ -382,6 +384,22 @@ void main() {
         expect(find.text('AI needs a newer phone.'), findsOneWidget);
       });
 
+      testWidgets('a saved AI on an unsupported phone shows Rules',
+          (tester) async {
+        await open(tester,
+            supported: () async => false,
+            settings: const Settings(sentenceFill: SentenceFill.ai));
+        expect(
+            tester
+                .widget<SegmentedButton<SentenceFill>>(
+                    find.byKey(const ValueKey('fill-segments')))
+                .selected,
+            {SentenceFill.rules});
+        expect(saved(), contains('"sentenceFill":"ai"'));
+        await tapText(tester, 'Rules');
+        expect(find.text('Download the AI model?'), findsNothing);
+      });
+
       testWidgets('first pick asks before downloading', (tester) async {
         await open(tester);
         await tapAi(tester);
@@ -415,8 +433,22 @@ void main() {
         await tapText(tester, 'Download');
         expect(find.byType(AlertDialog), findsNothing);
         expect(saved(), contains('"sentenceFill":"rules"'));
-        expect(find.text('Download failed. Whole sentences is unchanged.'),
-            findsOneWidget);
+        expect(find.text(failed), findsOneWidget);
+        await tester.pump(const Duration(seconds: 30));
+        expect(find.text(failed), findsOneWidget);
+        await tapText(tester, 'Off');
+        expect(find.text(failed), findsNothing);
+      });
+
+      testWidgets('trying AI again clears the failed note', (tester) async {
+        model.installFails = true;
+        await open(tester);
+        await tapAi(tester);
+        await tapText(tester, 'Download');
+        expect(find.text(failed), findsOneWidget);
+        await tapAi(tester);
+        expect(find.text('Download the AI model?'), findsOneWidget);
+        expect(find.text(failed), findsNothing);
       });
 
       testWidgets('cancel leaves the setting', (tester) async {
@@ -467,6 +499,16 @@ void main() {
         expect(model.removes, 1);
         expect(saved(), contains('"sentenceFill":"rules"'));
         expect(find.byKey(const ValueKey('ai-remove')), findsNothing);
+      });
+
+      testWidgets('the missing-model note shows once', (tester) async {
+        const note = 'The AI model is not on this phone, so Whole sentences '
+            'is back on Rules.';
+        await open(tester, settings: const Settings(aiModelMissing: true));
+        expect(find.text(note), findsOneWidget);
+        await tapText(tester, 'OK');
+        expect(find.text(note), findsNothing);
+        expect(saved(), contains('"aiModelMissing":false'));
       });
 
       testWidgets('the fell-back note shows once', (tester) async {
