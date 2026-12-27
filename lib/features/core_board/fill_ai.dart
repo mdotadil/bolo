@@ -90,7 +90,8 @@ const _prompts = {
 
 /// The answer's first line, trimmed. null (use the plain words) when it is
 /// empty, longer than 2 * tiles + 6 words, leaves out more than
-/// (tiles - 1) ~/ 2 of the tapped [labels], or leaves out any of [keep].
+/// (tiles - 1) ~/ 2 of the tapped [labels], or leaves out any of [keep]. Those
+/// must be whole words: a dropped "no" is still inside "plátano".
 String? guardAnswer(
   String raw,
   List<String> labels, {
@@ -102,7 +103,16 @@ String? guardAnswer(
   final said = line.toLowerCase().replaceAll(RegExp("n['’]t"), ' not');
   bool missing(String label) => !said.contains(label.toLowerCase());
   if (labels.where(missing).length > (labels.length - 1) ~/ 2) return null;
-  return keep.any(missing) ? null : line;
+  final words = _spacedWords(said);
+  return keep.every((label) => words.contains(_spacedWords(label)))
+      ? line
+      : null;
+}
+
+/// Lower-case words with a space on both sides of each.
+String _spacedWords(String text) {
+  final notInWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
+  return ' ${text.toLowerCase().replaceAll(notInWord, ' ').trim()} ';
 }
 
 class AiFillRequest {
@@ -222,10 +232,25 @@ class AiFillNotifier extends Notifier<AiFill?> {
     // Marked until one call succeeds: a load that kills the app leaves it set.
     final loading = !_loaded;
     final removals = _removals;
+    var marked = false;
     try {
       final model = ref.read(fillModelProvider);
       final prompt = fillPrompt(request.language);
-      if (loading) await settings.setAiLoading(true);
+      if (loading) {
+        final installed = await model.isInstalled();
+        if (_disposed) return;
+        if (!installed) {
+          // A move to a new phone brings the setting but not the model. An Off
+          // picked during the check stays.
+          if (ref.read(settingsProvider).valueOrNull?.sentenceFill ==
+              SentenceFill.ai) {
+            await settings.setAiModelMissing();
+          }
+          return;
+        }
+        marked = true;
+        await settings.setAiLoading(true);
+      }
       // The request can go away during the write: no load for nothing.
       if (_disposed || ref.read(aiFillRequestProvider)?.key != request.key) {
         return;
@@ -244,7 +269,7 @@ class AiFillNotifier extends Notifier<AiFill?> {
     } catch (_) {
       // The line stays the plain words.
     } finally {
-      if (loading && !_disposed) await settings.setAiLoading(false);
+      if (marked && !_disposed) await settings.setAiLoading(false);
     }
   }
 }

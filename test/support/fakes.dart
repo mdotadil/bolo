@@ -13,11 +13,9 @@ import 'package:bolo/services/speech_service.dart';
 /// `diagnostics_toggle_test.dart`): boardStoreProvider, ttsProvider,
 /// recordingPlayerProvider, recorderProvider, docsDirProvider, and — as of
 /// the store-channel bootstrap (Task 18) — `settingsStoreProvider.overrideWithValue(SettingsStore(tmp))`.
-/// `settingsProvider` is only ever watched behind the store-channel
-/// `appChannel == AppChannel.store` branch (the diagnostics toggle), but the
-/// override belongs in every pump helper so the same helpers pump cleanly
-/// under both the sideload suite here and the store-channel twin in
-/// Task 21's `channel_test.dart`.
+/// `settingsProvider` is watched in every build (the Whole sentences setting,
+/// and in the store build the diagnostics toggle), so the override belongs in
+/// every pump helper.
 class FakeTts implements Tts {
   final calls = <String>[];
 
@@ -86,6 +84,7 @@ class FakeFillModel implements FillModel {
   bool fail = false;
   bool installFails = false;
   bool installed = true;
+  bool checkFails = false;
   int installs = 0;
   int cancels = 0;
   int removes = 0;
@@ -93,10 +92,18 @@ class FakeFillModel implements FillModel {
   /// When set, install stays pending until it completes.
   Completer<void>? installGate;
 
+  /// When set, isInstalled stays pending until it completes.
+  Completer<void>? checkGate;
+
   void complete(int call, String text) => _answers[call].complete(text);
 
   @override
-  Future<bool> isInstalled() async => installed;
+  Future<bool> isInstalled() async {
+    if (checkFails) throw Exception('check failed');
+    if (checkGate != null) await checkGate!.future;
+    return installed;
+  }
+
   @override
   Future<void> install(void Function(int percent) onProgress) async {
     installs++;

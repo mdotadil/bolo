@@ -26,14 +26,34 @@ SymbolCard _card(String word) =>
 const _rules =
     '{"rules": [{"match": ["i", "want", "go"], "say": "I want to go"}]}';
 
+/// No disk, so no test here waits on one.
+class _MemoryStore extends SettingsStore {
+  _MemoryStore(super.dir);
+  Settings? _settings;
+  @override
+  Settings? get current => _settings;
+  @override
+  Future<void> save(Settings settings) async => _settings = settings;
+}
+
 /// Holds the marker write open, so the request can change under it.
-class _SlowMarkerStore extends SettingsStore {
+class _SlowMarkerStore extends _MemoryStore {
   _SlowMarkerStore(super.dir);
   final release = Completer<void>();
   @override
   Future<void> save(Settings settings) async {
     if (settings.aiLoading) await release.future;
     await super.save(settings);
+  }
+}
+
+class _RecordingStore extends _MemoryStore {
+  _RecordingStore(super.dir);
+  final saves = <Settings>[];
+  @override
+  Future<void> save(Settings settings) {
+    saves.add(settings);
+    return super.save(settings);
   }
 }
 
@@ -58,7 +78,7 @@ void main() {
     String? rules,
     Future<bool> Function()? supported,
   }) async {
-    final store = settings ?? SettingsStore(tmp);
+    final store = settings ?? _MemoryStore(tmp);
     await store.save(Settings(sentenceFill: fill));
     container = ProviderContainer(
       overrides: [
@@ -94,9 +114,9 @@ void main() {
   /// Past the typing pause, so a waiting request has reached the model.
   Future<void> pause() => tick(aiFillPause + const Duration(milliseconds: 150));
 
-  bool marker() => File(
-    '${tmp.path}/settings.json',
-  ).readAsStringSync().contains('"aiLoading":true');
+  Settings saved() => container.read(settingsStoreProvider).current!;
+
+  bool marker() => saved().aiLoading;
 
   test('before the answer the line is the plain words', () async {
     await start();
@@ -190,6 +210,58 @@ void main() {
     await pause();
     expect(model.calls, hasLength(2));
     expect(marker(), isFalse);
+  });
+
+  test('the marker is on the disk before the model is called', () async {
+    await start(settings: SettingsStore(tmp));
+    addAll();
+    for (var i = 0; i < 200 && model.calls.isEmpty; i++) {
+      await tick(const Duration(milliseconds: 50));
+    }
+    expect(model.calls, hasLength(1));
+    expect(
+      File('${tmp.path}/settings.json').readAsStringSync(),
+      contains('"aiLoading":true'),
+    );
+  });
+
+  test('model not on the phone: Rules, a note, no marker, no call', () async {
+    model.installed = false;
+    final store = _RecordingStore(tmp);
+    await start(settings: store, rules: _rules);
+    addAll();
+    await pause();
+    expect(model.calls, isEmpty);
+    expect(saved().sentenceFill, SentenceFill.rules);
+    expect(saved().aiModelMissing, isTrue);
+    expect(store.saves.where((s) => s.aiLoading), isEmpty);
+    expect(line(), 'I want to go');
+  });
+
+  test('a failed model check: plain words, nothing saved', () async {
+    model.checkFails = true;
+    final store = _RecordingStore(tmp);
+    await start(settings: store, rules: _rules);
+    addAll();
+    await pause();
+    expect(model.calls, isEmpty);
+    expect(line(), 'I want go');
+    expect(store.saves, hasLength(1)); // start's own
+  });
+
+  test('Off picked during the model check stays Off', () async {
+    model.installed = false;
+    model.checkGate = Completer<void>();
+    await start();
+    addAll();
+    await pause();
+    await container
+        .read(settingsProvider.notifier)
+        .setSentenceFill(SentenceFill.off);
+    model.checkGate!.complete();
+    await tick();
+    expect(saved().sentenceFill, SentenceFill.off);
+    expect(saved().aiModelMissing, isFalse);
   });
 
   test('after a remove the next first call sets the marker again', () async {
@@ -316,6 +388,30 @@ void main() {
     final ten = List.filled(10, 'go').join(' ');
     expect(guardAnswer(ten, ['go', 'go']), ten);
     expect(guardAnswer('$ten go', ['go', 'go']), isNull);
+  });
+
+  test('guardAnswer keeps "not" and "no" as whole words', () {
+    const no = {'no', 'not', 'مو', 'لا'};
+    String? guard(List<String> labels, String answer) =>
+        guardAnswer(answer, labels, keep: labels.where(no.contains));
+
+    for (final (labels, answer) in [
+      (['yo', 'no', 'quiero', 'plátano'], 'Yo quiero un plátano.'),
+      (['أنا', 'مو', 'أريد', 'موز'], 'أنا أريد موز.'),
+      (['لا', 'شوكولاتة'], 'أريد شوكولاتة.'),
+      (['no', 'go', 'now'], 'Go now.'),
+      (['I', 'no', 'want', 'go', 'now'], 'I want to go now.'),
+    ]) {
+      expect(guard(labels, answer), isNull, reason: answer);
+    }
+    for (final (labels, answer) in [
+      (['I', 'not', 'want', 'milk'], "I don't want milk."),
+      (['I', 'not', 'want', 'milk'], 'I do not want milk.'),
+      (['yo', 'no', 'quiero', 'leche'], 'Yo no quiero leche.'),
+      (['أنا', 'مو', 'أريد', 'موز'], 'أنا مو أريد موز.'),
+    ]) {
+      expect(guard(labels, answer), answer);
+    }
   });
 
   test('a dropped "not" leaves the plain words', () async {
