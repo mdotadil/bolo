@@ -305,6 +305,30 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
                 if (s.isNotEmpty) notifier.setChildGender(s.first);
               },
             ),
+            const SizedBox(height: 12),
+            const Text('Whole sentences'),
+            const SizedBox(height: 8),
+            SegmentedButton<SentenceFill>(
+              key: const ValueKey('fill-segments'),
+              segments: const [
+                ButtonSegment(value: SentenceFill.off, label: Text('Off')),
+                ButtonSegment(value: SentenceFill.rules, label: Text('Rules')),
+              ],
+              selected: {
+                ref.watch(settingsProvider).value?.sentenceFill ??
+                    SentenceFill.rules,
+              },
+              onSelectionChanged: (s) => ref
+                  .read(settingsProvider.notifier)
+                  .setSentenceFill(s.first),
+            ),
+            const Padding(
+              padding: EdgeInsetsDirectional.only(top: 4),
+              child: Text(
+                'Adds small words like "to" and "the" when a sentence is spoken.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
           ],
         ],
       ),

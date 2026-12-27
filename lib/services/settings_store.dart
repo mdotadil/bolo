@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+enum SentenceFill { off, rules, ai }
+
 /// Parent-scoped app settings. Deliberately a SEPARATE file from board.json:
 /// 1. Backups (.bolo) zip board.json + media and must NOT carry consent or
 ///    entitlement onto another phone (a restore must not flip that phone's
@@ -12,26 +14,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class Settings {
   final bool telemetryEnabled; // store channel: diagnostics consent
   final bool supporterUnlocked; // store channel: one-time IAP entitlement
+  final SentenceFill sentenceFill;
 
   const Settings({
     this.telemetryEnabled = true,
     this.supporterUnlocked = false,
+    this.sentenceFill = SentenceFill.rules,
   });
 
-  Settings copyWith({bool? telemetryEnabled, bool? supporterUnlocked}) =>
+  Settings copyWith({
+    bool? telemetryEnabled,
+    bool? supporterUnlocked,
+    SentenceFill? sentenceFill,
+  }) =>
       Settings(
         telemetryEnabled: telemetryEnabled ?? this.telemetryEnabled,
         supporterUnlocked: supporterUnlocked ?? this.supporterUnlocked,
+        sentenceFill: sentenceFill ?? this.sentenceFill,
       );
 
   factory Settings.fromJson(Map<String, dynamic> json) => Settings(
         telemetryEnabled: json['telemetryEnabled'] as bool? ?? true,
         supporterUnlocked: json['supporterUnlocked'] as bool? ?? false,
+        sentenceFill: SentenceFill.values.asNameMap()[json['sentenceFill']] ??
+            SentenceFill.rules,
       );
 
   Map<String, dynamic> toJson() => {
         'telemetryEnabled': telemetryEnabled,
         'supporterUnlocked': supporterUnlocked,
+        'sentenceFill': sentenceFill.name,
       };
 }
 
@@ -91,4 +103,7 @@ class SettingsNotifier extends AsyncNotifier<Settings> {
 
   Future<void> setSupporterUnlocked(bool unlocked) =>
       _update(_settings.copyWith(supporterUnlocked: unlocked));
+
+  Future<void> setSentenceFill(SentenceFill value) =>
+      _update(_settings.copyWith(sentenceFill: value));
 }

@@ -288,6 +288,36 @@ void main() {
       expect(boardOf(tester).core.hiddenIds, {'go'});
     });
 
+    testWidgets('whole sentences control shows on the core board',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fill-segments')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(coreApp());
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fill-segments')), findsOneWidget);
+    });
+
+    testWidgets('picking Off saves it', (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(coreApp());
+      await tester.pumpAndSettle();
+      final saved = await tester.runAsync(() async {
+        await tester.tap(find.descendant(
+            of: find.byKey(const ValueKey('fill-segments')),
+            matching: find.text('Off')));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        return File('${tmp.path}/settings.json').readAsString();
+      });
+      expect(saved, contains('"sentenceFill":"off"'));
+    });
+
     testWidgets('record sheet for a core word has no label fields',
         (tester) async {
       tester.view.physicalSize = const Size(800, 4000);

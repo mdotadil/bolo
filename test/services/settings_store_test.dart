@@ -34,6 +34,21 @@ void main() {
     expect(s.supporterUnlocked, isFalse);
   });
 
+  test('sentenceFill defaults to rules', () async {
+    final file = File('${tmp.path}/settings.json');
+    for (final json in [null, '{}', '{"sentenceFill":"nonsense"}']) {
+      if (json != null) file.writeAsStringSync(json);
+      final s = await SettingsStore(tmp).load();
+      expect(s.sentenceFill, SentenceFill.rules, reason: '$json');
+    }
+  });
+
+  test('sentenceFill round-trips', () async {
+    final store = SettingsStore(tmp);
+    await store.save(const Settings(sentenceFill: SentenceFill.off));
+    expect((await store.load()).sentenceFill, SentenceFill.off);
+  });
+
   test('corrupt settings.json is set aside and defaults returned', () async {
     File('${tmp.path}/settings.json').writeAsStringSync('{not json');
     final s = await SettingsStore(tmp).load();
