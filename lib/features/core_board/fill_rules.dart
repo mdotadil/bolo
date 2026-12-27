@@ -25,7 +25,7 @@ class FillRuleSet {
 
   final List<_Rule> _rules;
 
-  /// Throws [FormatException] on a malformed file or an unknown `@type`.
+  /// Throws [FormatException] on a malformed file, a bad rule or an old `take` key.
   factory FillRuleSet.fromJson(Map<String, dynamic> json) {
     final sets = <String, Set<String>>{};
     final rawSets = json['sets'] ?? const <String, dynamic>{};

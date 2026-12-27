@@ -571,8 +571,8 @@ A wrong row here makes every sentence with that word wrong. "Respectful plural" 
 | pencil | پنسل | feminine | `#want_f`, `#obj_f` |
 | scissors | قینچی | feminine | `#want_f` |
 | ball | گیند | feminine | `#want_f`, `#obj_f` |
-| bike | سائیکل | feminine | `#want_f`, `#obj_f` |
-| car | گاڑی | feminine | `#obj_f` |
+| bike | سائیکل | feminine | `#want_f`, `#obj_f`, `#halt` |
+| car | گاڑی | feminine | `#obj_f`, `#halt` |
 | cricket | کرکٹ | feminine | `#play_f` |
 | football | فٹبال | feminine | `#play_f` |
 | hide-and-seek | چھپن چھپائی | feminine | `#play_f` |
@@ -581,6 +581,7 @@ A wrong row here makes every sentence with that word wrong. "Respectful plural" 
 | nose | ناک | feminine | `#body_f` |
 | leg | ٹانگ | feminine | `#body_f` |
 | video | ویڈیو | feminine | `#off_f`, written into rules |
+| bus | بس | feminine | `#halt` |
 | lunch | دوپہر کا کھانا | masculine | `#food_m`, `#want_m` |
 | dinner | رات کا کھانا | masculine | `#food_m`, `#want_m` |
 | snack | سنیک | masculine | `#food_m`, `#want_m` |
