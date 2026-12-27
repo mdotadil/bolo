@@ -33,7 +33,9 @@ The tiles are in the order the child taps them. The last column marks the ones I
 | میں + چاہیے + جانا + کمرہ | مجھے کمرے میں جانا ہے |  |
 | میں + چاہیے + جانا + ڈاکٹر | مجھے ڈاکٹر کے پاس جانا ہے |  |
 | میں + چاہیے + جانا + کھیلنا | مجھے کھیلنے جانا ہے |  |
-| میں + چاہیے + باہر | مجھے باہر جانا ہے |  |
+| میں + چاہیے + باہر | مجھے چاہیے باہر | mostly as tapped, جانا was not tapped |
+| میں + چاہیے + ٹوائلٹ | مجھے ٹوائلٹ چاہیے | جانا was not tapped, so it stays چاہیے |
+| سکتا ہوں + میں + ٹوائلٹ | سکتا ہوں میں ٹوائلٹ | left as tapped |
 | میں + چاہیے + پڑھنا + کتاب | مجھے کتاب پڑھنی ہے |  |
 | میں + چاہیے + دیکھو + ٹی وی | مجھے ٹی وی دیکھنا ہے |  |
 | میں + چاہیے + کھولو + بوتل | مجھے بوتل کھولنی ہے |  |
@@ -42,7 +44,7 @@ The tiles are in the order the child taps them. The last column marks the ones I
 | میں + چاہیے + اور + روٹی | مجھے اور روٹی چاہیے |  |
 | میں + چاہیے + بڑا + گیند | مجھے بڑی گیند چاہیے |  |
 | میں + چاہیے + تھوڑا + چاول | مجھے تھوڑے چاول چاہیے | تھوڑے چاول or تھوڑا چاول? |
-| میں + چاہیے + میرا + بستہ | مجھے اپنا بستہ چاہیے |  |
+| میں + چاہیے + میرا + بستہ | مجھے اپنا بستہ چاہیے | the tile says میرا, the sentence says اپنا |
 | میں + چاہیے + وہ والا + گیند | مجھے وہ والی گیند چاہیے |  |
 | میں + نہیں + چاہیے + کھانا + روٹی | مجھے روٹی نہیں کھانی |  |
 | میں + نہیں + چاہیے + سونا | مجھے نہیں سونا |  |
@@ -62,8 +64,9 @@ The tiles are in the order the child taps them. The last column marks the ones I
 | میں + نہیں + خوش | میں خوش نہیں ہوں |  |
 | امی + خوش | امی خوش ہیں |  |
 | وہ + اداس | وہ اداس ہے |  |
-| میں + غصہ | مجھے غصہ آ رہا ہے |  |
-| میں + ٹھنڈا | مجھے سردی لگ رہی ہے |  |
+| میں + غصہ | مجھے غصہ ہے | غصہ ہے or غصہ آ رہا ہے? |
+| میں + نہیں + غصہ | مجھے غصہ نہیں ہے | غصہ نہیں ہے or غصہ نہیں آ رہا? |
+| میں + ٹھنڈا | میں ٹھنڈا | left as tapped, سردی لگ رہی ہے adds words the child did not tap |
 | میں + اچھا | میں اچھا ہوں |  |
 | میں + تنگ آ گیا | میں تنگ آ گیا ہوں |  |
 | وہ + بور ہو رہا ہوں | وہ بور ہو رہا ہے |  |
@@ -93,7 +96,7 @@ The tiles are in the order the child taps them. The last column marks the ones I
 | سکتا ہوں + میں + آئس کریم | کیا مجھے آئس کریم مل سکتی ہے | is this natural? |
 | سکتا ہوں + آپ + مدد کریں | کیا آپ میری مدد کر سکتے ہیں |  |
 | کھولو + بستہ | بستہ کھولو |  |
-| رکو + گاڑی | گاڑی روکو |  |
+| رکو + گاڑی | گاڑی روکو | the tile says رکو, the sentence says روکو |
 | رکو + گانا | گانا بند کرو | the tile says رکو, the sentence says بند کرو |
 | مدد کریں + ہوم ورک | ہوم ورک میں مدد کریں |  |
 | نہیں + رکو | مت رکو | is this natural? |
@@ -118,3 +121,88 @@ The same kind of sentences when the child is a girl. Only ones where the words c
 | میں + تنگ آ گئی | میں تنگ آ گئی ہوں |  |
 | میں + اچھا | میں اچھی ہوں |  |
 | کب + میں + جانا + گھر | میں گھر کب جاؤں گی | is the word order natural? |
+
+## Noun genders used
+
+The rules pick کھانا, کھانی or کھانے (and میرا, میری, میرے) from this table. A wrong row makes every sentence with that word wrong.
+
+| Set | Word | Urdu label | Gender used |
+|---|---|---|---|
+| fem | bread | روٹی | feminine |
+| fem | chocolate | چاکلیٹ | feminine |
+| fem | ice-cream | آئس کریم | feminine |
+| fem | tea | چائے | feminine |
+| fem | lassi | لسی | feminine |
+| fem | soda | کولڈ ڈرنک | feminine |
+| fem | bottle | بوتل | feminine |
+| fem | ice | برف | feminine |
+| fem | mosque | مسجد | feminine |
+| fem | shop | دکان | feminine |
+| fem | car | گاڑی | feminine |
+| fem | bus | بس | feminine |
+| fem | book | کتاب | feminine |
+| fem | class | کلاس | feminine |
+| fem | pencil | پنسل | feminine |
+| fem | scissors | قینچی | feminine |
+| fem | ball | گیند | feminine |
+| fem | game | گیم | feminine |
+| fem | video | ویڈیو | feminine |
+| fem | slide | سلائیڈ | feminine |
+| fem | bike | سائیکل | feminine |
+| fem | medicine | دوائی | feminine |
+| masc | breakfast | ناشتہ | masculine |
+| masc | lunch | دوپہر کا کھانا | masculine |
+| masc | dinner | رات کا کھانا | masculine |
+| masc | snack | سنیک | masculine |
+| masc | chicken | چکن | masculine |
+| masc | egg | انڈا | masculine |
+| masc | yogurt | دہی | masculine |
+| masc | apple | سیب | masculine |
+| masc | banana | کیلا | masculine |
+| masc | mango | آم | masculine |
+| masc | biscuit | بسکٹ | masculine |
+| masc | cake | کیک | masculine |
+| masc | pizza | پیزا | masculine |
+| masc | water | پانی | masculine |
+| masc | juice | جوس | masculine |
+| masc | milk | دودھ | masculine |
+| masc | milkshake | ملک شیک | masculine |
+| masc | cup | گلاس | masculine |
+| masc | straw | سٹرا | masculine |
+| masc | paper | کاغذ | masculine |
+| masc | bag | بستہ | masculine |
+| masc | computer | کمپیوٹر | masculine |
+| masc | homework | ہوم ورک | masculine |
+| masc | music | گانا | masculine |
+| masc | tv | ٹی وی | masculine |
+| masc | puzzle | پزل | masculine |
+| masc | tablet | ٹیبلٹ | masculine |
+| masc | swing | جھولا | masculine |
+| masc | park | پارک | masculine |
+| masc | school | اسکول | masculine |
+| masc | hospital | ہسپتال | masculine |
+| plural | rice | چاول | masculine plural |
+| plural | grapes | انگور | masculine plural |
+| plural | toys | کھلونے | masculine plural |
+| plural | blocks | بلاکس | masculine plural |
+| plural | crayons | رنگ | masculine plural |
+| plural | bubbles | بلبلے | masculine plural |
+| plural | teeth | دانت | masculine plural |
+| body_m | head | سر | masculine |
+| body_m | tummy | پیٹ | masculine |
+| body_m | teeth | دانت | masculine |
+| body_m | ear | کان | masculine |
+| body_m | mouth | منہ | masculine |
+| body_m | hand | ہاتھ | masculine |
+| body_f | eye | آنکھ | feminine |
+| body_f | nose | ناک | feminine |
+| body_f | leg | ٹانگ | feminine |
+| written in a rule | cricket | کرکٹ | feminine (کھیلنی) |
+| written in a rule | hide-and-seek | چھپن چھپائی | feminine (کھیلنی) |
+| written in a rule | football | فٹبال | masculine (کھیلنا) |
+| written in a rule | throat | گلا | masculine (میرے گلے) |
+| written in a rule | draw | ڈرائنگ کرنا | feminine (ڈرائنگ کرنی) |
+| written in a rule | wash-hands | ہاتھ دھونا | masculine plural (ہاتھ دھونے) |
+| written in a rule | brush-teeth | دانت صاف کرنا | masculine plural (دانت صاف کرنے) |
+
+These words have no gender in the rules, so a verb after them takes the masculine form (کھانا): چپس، گھر، مال، ریسٹورنٹ، سمندر، سوئمنگ پول، چڑیا گھر، کمرہ، کچن، گوند، بریک، ٹوائلٹ.
