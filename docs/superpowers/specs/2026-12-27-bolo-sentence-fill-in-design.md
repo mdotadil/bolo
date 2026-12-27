@@ -156,14 +156,14 @@ The rules half is built first and does not depend on anything below.
 
 Before any AI code, a throwaway check of the plugin answers these. Each has a rule:
 
-| Check | How | Rule |
-|---|---|---|
-| The app with the plugin still starts and runs the board on old Android | Android 9 (API 28) emulator | Fails: AI half is dropped. Report. |
-| 32-bit Android still builds and holds every other plugin's code | Inspect the release APK. A real 32-bit phone if Adil has one. | Fails: AI half is dropped. Report. |
-| Pub resolves on Flutter 3.44.2 without an upgrade | `flutter pub get`, analyze, tests | Needs a Flutter upgrade: stop and ask Adil. |
-| iOS still builds with static pod linkage | iPhone 17 simulator build | Fails: stop and ask Adil. |
-| Size the plugin adds | Compare release APK and IPA sizes | Arm64 APK grows by more than 30 MB: stop and ask Adil. |
-| Time per sentence, and whether the model loads | Adil's real Android phone and iPhone, with the model file | No stop rule. The numbers go in the comparison. |
+| Check | How | Rule | Result (2026-12-27) |
+|---|---|---|---|
+| The app with the plugin still starts and runs the board on old Android | Android 9 (API 28) emulator | Fails: AI half is dropped. Report. | Pass, on an API 24 arm64 emulator (lower than the planned 28). The app starts and the board works. `core-board-smoke.yaml` did not go fully green: its last line (`assertNotVisible: "want"`) fails because "want" is also a home tile, and two other runs, one without the plugin, lost the Delete tap. |
+| 32-bit Android still builds and holds every other plugin's code | Inspect the release APK. A real 32-bit phone if Adil has one. | Fails: AI half is dropped. Report. | Pass. The fat APK has `libflutter.so` and `libapp.so` under `armeabi-v7a`; the plugin's `libLiteRtLm.so` and `libStreamProxy.so` are under `arm64-v8a` only. No real 32-bit phone tried. |
+| Pub resolves on Flutter 3.44.2 without an upgrade | `flutter pub get`, analyze, tests | Needs a Flutter upgrade: stop and ask Adil. | Pass. `flutter_edge_ai` 2.9.0 and `flutter_edge_ai_litertlm` 1.24.0; `flutter analyze` clean; `ai_support_test.dart` passes (full suite not run here). `minSdk` stays 24, with no manifest override needed. |
+| iOS still builds with static pod linkage | iPhone 17 simulator build | Fails: stop and ask Adil. | Pass. Debug simulator build (iPhone 17) succeeded with `:linkage => :static`. |
+| Size the plugin adds | Compare release APK and IPA sizes | Arm64 APK grows by more than 30 MB: stop and ask Adil. | Pass. Arm64 APK 21,313,940 to 43,750,186 bytes (+22.4 MB). armv7 +1.1 MB, x86_64 +1.1 MB. IPA not measured. The plugin also adds the `FOREGROUND_SERVICE` and `RECEIVE_BOOT_COMPLETED` permissions. |
+| Time per sentence, and whether the model loads | Adil's real Android phone and iPhone, with the model file | No stop rule. The numbers go in the comparison. | Not run. |
 
 The last row and all manual AI testing wait for Adil's hosting steps above. Nothing else does.
 

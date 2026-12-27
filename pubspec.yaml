@@ -46,6 +46,8 @@ dependencies:
   firebase_analytics: ^12.4.5
   in_app_purchase: ^3.3.0
   pdf: ^3.13.0
+  flutter_edge_ai: ^2.9.0
+  flutter_edge_ai_litertlm: ^1.24.0
 
 dev_dependencies:
   flutter_test:
