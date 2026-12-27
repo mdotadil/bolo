@@ -1,14 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-    <!-- Only for fetching the privacy page (docs/legal/privacy.txt) when a
-         parent opens About and privacy; never touched at app start. Release
-         builds need this declared explicitly — only debug builds get it
-         implicitly from the Flutter tooling. Also used for the AI model
-         download from huggingface.co that a parent starts. The AI plugin's
-         downloader (WorkManager) merges FOREGROUND_SERVICE and
-         RECEIVE_BOOT_COMPLETED into the built app; Bolo does not declare
-         them and starts no foreground service. -->
+    <!-- For two things a parent starts, never at app start: fetching the
+         privacy page (docs/legal/privacy.txt) when About and privacy opens,
+         and the AI model download from huggingface.co. Release builds need
+         this declared explicitly — only debug builds get it implicitly from
+         the Flutter tooling. The AI plugin's downloader (WorkManager) merges
+         FOREGROUND_SERVICE and RECEIVE_BOOT_COMPLETED into the built app;
+         Bolo does not declare them and starts no foreground service. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Child-directed app: strip the advertising-ID permission that
          firebase_analytics would otherwise merge in (Play Families policy). -->

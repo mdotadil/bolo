@@ -178,6 +178,19 @@ Before any AI code, a throwaway check of the plugin answers these. Each has a ru
 
 The last row and all manual AI testing wait for Adil's hosting steps above. Nothing else does.
 
+**Run again on 2026-12-28 (emulators and a simulator, no real phone):**
+
+| Check | Device | Result |
+|---|---|---|
+| Both Maestro flows | Android 16 (API 36) emulator | `sentence-fill-smoke.yaml` 16 of 16 steps, `core-board-smoke.yaml` 20 of 20 steps. Its last step now checks the sentence line. |
+| Both Maestro flows on old Android | Android 7 (API 24) emulator | `sentence-fill-smoke.yaml` green 2 runs of 2. `core-board-smoke.yaml` green 1 run of 3; the other two lost the Delete tap, the same as on 12-27 and as without the plugin. Still Adil's reading to accept. |
+| AI on a phone that cannot run it | Android 7 (API 24) emulator | AI is greyed with "AI needs a newer phone." A setting saved as AI runs as Rules with no engine or download activity. |
+| Download, file check, answers, Remove, Cancel | Android 16 emulator and iPhone 17 simulator | All work with the real 614 MB download from Hugging Face. The download took 60 to 136 s on this link. |
+| Time per sentence | Android 16 emulator (CPU), iPhone 17 simulator (GPU) | Emulator 2.7 to 3.0 s from the last tap to the sentence, simulator within 3 to 4 s. Both include the 0.4 s pause. The first sentence after a start also loads the model (about 2 s more on the emulator). Real phones: not run. |
+| App memory with the model loaded | Android 16 emulator | 1.98 GB. |
+| Slow link on Android | Android 16 emulator, slowed network | An attempt stops at 9 minutes and starts again from zero. After two attempts (about 18 minutes) the download fails for good. |
+| Phone backup with the model and its cache on the phone | Android 16 emulator (release-style build), iPhone 17 simulator | Android: the backup succeeds at 0.15 MB, with the model and the cache left out. iPhone: the model folder and both cache files carry the do-not-back-up flag. |
+
 ### The A/B test
 
 Manual. Adil switches between Off, Rules and AI on the same phone and compares the line and the speech. No automatic split of users, no new analytics events. The closed nine-event list and its CI guard are not touched.
