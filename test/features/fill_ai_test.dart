@@ -186,6 +186,20 @@ void main() {
     expect(marker(), isFalse);
   });
 
+  test('after a remove the next first call sets the marker again', () async {
+    await start();
+    addAll();
+    await pause();
+    model.complete(0, 'I want to go.');
+    await tick();
+    await container.read(aiFillProvider.notifier).removeModel();
+    expect(model.removes, 1);
+    await model.install((_) {});
+    add('park');
+    await pause();
+    expect(marker(), isTrue);
+  });
+
   Future<void> setFill(SentenceFill value) =>
       container.read(settingsProvider.notifier).setSentenceFill(value);
 

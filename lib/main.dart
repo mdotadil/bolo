@@ -8,10 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'app.dart';
 import 'features/board/board_providers.dart';
+import 'features/core_board/fill_ai.dart';
 import 'firebase_options.dart';
 import 'services/app_channel.dart';
 import 'services/audio_recorder.dart';
 import 'services/board_store.dart';
+import 'services/edge_ai_fill_model.dart';
 import 'services/purchase_service.dart';
 import 'services/recording_player.dart';
 import 'services/settings_store.dart';
@@ -56,6 +58,7 @@ Future<void> main() async {
       recordingPlayerProvider.overrideWithValue(AudioplayersRecordingPlayer()),
       recorderProvider.overrideWithValue(RecordPackageRecorder()),
       settingsStoreProvider.overrideWithValue(settingsStore),
+      fillModelProvider.overrideWithValue(EdgeAiFillModel()),
       if (appChannel == AppChannel.store)
         purchaseGatewayProvider.overrideWithValue(InAppPurchaseGateway()),
     ],

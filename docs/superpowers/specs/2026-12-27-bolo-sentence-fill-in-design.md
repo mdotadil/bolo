@@ -283,6 +283,8 @@ System instruction, with the language name filled in (English, Urdu, Arabic, Fre
 
 Then three example turns per language, then the tapped words as the user turn.
 
+Note, 2026-12-28: the plugin sends everything staged for a turn as one user message. So in the app the three examples are lines in the system instruction (`words -> sentence`) and the user message is `words ->`. The earlier scores were measured with real example turns. They have to be measured again on a device.
+
 | Language | Words | Answer |
 |---|---|---|
 | English | I want drink juice | I want to drink juice. |

@@ -13,6 +13,9 @@ abstract class FillModel {
   /// Downloads the model. onProgress gets 0 to 100. Throws when it fails or is
   /// cancelled.
   Future<void> install(void Function(int percent) onProgress);
+
+  /// Stops a running install; the pending [install] call then throws.
+  Future<void> cancelInstall();
   Future<void> remove();
 
   /// One answer. Loads the model on first use. Throws on any failure.
@@ -145,6 +148,7 @@ class AiFillNotifier extends Notifier<AiFill?> {
   AiFillRequest? _waiting;
   bool _running = false;
   bool _loaded = false;
+  int _removals = 0;
   bool _disposed = false;
 
   @override
@@ -160,6 +164,13 @@ class AiFillNotifier extends Notifier<AiFill?> {
     });
     _schedule(ref.read(aiFillRequestProvider));
     return null;
+  }
+
+  /// The next call loads the model again, so it is marked again.
+  Future<void> removeModel() async {
+    _removals++;
+    _loaded = false;
+    await ref.read(fillModelProvider).remove();
   }
 
   void _schedule(AiFillRequest? request) {
@@ -188,6 +199,7 @@ class AiFillNotifier extends Notifier<AiFill?> {
     final settings = ref.read(settingsProvider.notifier);
     // Marked until one call succeeds: a load that kills the app leaves it set.
     final loading = !_loaded;
+    final removals = _removals;
     try {
       final model = ref.read(fillModelProvider);
       final prompt = fillPrompt(request.language);
@@ -201,7 +213,8 @@ class AiFillNotifier extends Notifier<AiFill?> {
         shots: prompt.shots,
         words: request.words,
       );
-      _loaded = true;
+      // An answer that outlived a remove says nothing about the next load.
+      _loaded = removals == _removals;
       final text = guardAnswer(raw, request.tiles);
       if (text != null && ref.read(aiFillRequestProvider)?.key == request.key) {
         state = AiFill(request.key, text);

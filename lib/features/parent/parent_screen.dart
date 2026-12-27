@@ -10,6 +10,8 @@ import '../../models/board.dart';
 import '../../models/core_vocab.dart';
 import '../../models/grid_class.dart';
 import '../core_board/core_vocab_provider.dart';
+import '../core_board/fill_ai.dart';
+import '../../services/ai_support.dart';
 import '../../services/app_channel.dart';
 import '../../services/backup_service.dart';
 import '../../services/settings_store.dart';
@@ -21,6 +23,12 @@ import 'insights_section.dart';
 import 'record_sheet.dart';
 import 'supporter_section.dart';
 import 'type_to_speak.dart';
+
+/// false on an unsupported phone, without touching the model.
+final _aiInstalledProvider = FutureProvider.autoDispose<bool>((ref) async {
+  if (!(ref.watch(aiSupportedProvider).valueOrNull ?? false)) return false;
+  return ref.watch(fillModelProvider).isInstalled();
+});
 
 class ParentScreen extends ConsumerStatefulWidget {
   const ParentScreen({super.key});
@@ -306,33 +314,120 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
               },
             ),
             const SizedBox(height: 12),
-            const Text('Whole sentences'),
-            const SizedBox(height: 8),
-            SegmentedButton<SentenceFill>(
-              key: const ValueKey('fill-segments'),
-              segments: const [
-                ButtonSegment(value: SentenceFill.off, label: Text('Off')),
-                ButtonSegment(value: SentenceFill.rules, label: Text('Rules')),
-              ],
-              selected: {
-                ref.watch(settingsProvider).value?.sentenceFill ??
-                    SentenceFill.rules,
-              },
-              onSelectionChanged: (s) => ref
-                  .read(settingsProvider.notifier)
-                  .setSentenceFill(s.first),
-            ),
-            const Padding(
-              padding: EdgeInsetsDirectional.only(top: 4),
-              child: Text(
-                'Adds small words like "to" and "the" when a sentence is spoken.',
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
+            ..._wholeSentences(),
           ],
         ],
       ),
     );
+  }
+
+  List<Widget> _wholeSentences() {
+    final settings = ref.watch(settingsProvider).value;
+    final fill = settings?.sentenceFill ?? SentenceFill.rules;
+    final supported = ref.watch(aiSupportedProvider).valueOrNull ?? false;
+    const small = TextStyle(fontSize: 12);
+    return [
+      const Text('Whole sentences'),
+      const SizedBox(height: 8),
+      if (settings?.aiFellBack ?? false)
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'AI stopped the app last time, so Whole sentences is back on Rules.',
+                style: small,
+              ),
+            ),
+            TextButton(
+              onPressed: () =>
+                  ref.read(settingsProvider.notifier).clearAiFellBack(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      SegmentedButton<SentenceFill>(
+        key: const ValueKey('fill-segments'),
+        segments: [
+          const ButtonSegment(value: SentenceFill.off, label: Text('Off')),
+          const ButtonSegment(value: SentenceFill.rules, label: Text('Rules')),
+          ButtonSegment(
+            value: SentenceFill.ai,
+            label: const Text('AI'),
+            enabled: supported,
+          ),
+        ],
+        selected: {fill},
+        // So a tap on a selected AI reaches us: with no model it downloads.
+        emptySelectionAllowed: true,
+        onSelectionChanged: (s) {
+          final value = s.firstOrNull ?? fill;
+          if (value == SentenceFill.ai) {
+            _pickAi();
+          } else {
+            ref.read(settingsProvider.notifier).setSentenceFill(value);
+          }
+        },
+      ),
+      const Padding(
+        padding: EdgeInsetsDirectional.only(top: 4),
+        child: Text(
+          'Adds small words like "to" and "the" when a sentence is spoken.',
+          style: small,
+        ),
+      ),
+      if (!supported) const Text('AI needs a newer phone.', style: small),
+      if (ref.watch(_aiInstalledProvider).valueOrNull ?? false)
+        TextButton(
+          key: const ValueKey('ai-remove'),
+          onPressed: _removeAi,
+          child: const Text('Remove AI model'),
+        ),
+    ];
+  }
+
+  Future<void> _pickAi() async {
+    final model = ref.read(fillModelProvider);
+    final settings = ref.read(settingsProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    var installed = false;
+    try {
+      installed = await model.isInstalled();
+    } catch (_) {
+      // Ask to download: install is what can tell the parent it failed.
+    }
+    if (!installed) {
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _AiDownloadDialog(model),
+      );
+      if (ok == false) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Download failed. Whole sentences is unchanged.'),
+          ),
+        );
+      }
+      if (ok != true) return;
+    }
+    await settings.setSentenceFill(SentenceFill.ai);
+    if (mounted) ref.invalidate(_aiInstalledProvider);
+  }
+
+  Future<void> _removeAi() async {
+    final settings = ref.read(settingsProvider.notifier);
+    final ai = ref.read(aiFillProvider.notifier);
+    // Off and Rules stay; only AI has to move.
+    if (ref.read(settingsProvider).value?.sentenceFill == SentenceFill.ai) {
+      await settings.setSentenceFill(SentenceFill.rules);
+    }
+    try {
+      await ai.removeModel();
+    } catch (_) {
+      // The button stays, so the parent can try again.
+    }
+    if (mounted) ref.invalidate(_aiInstalledProvider);
   }
 
   Future<ChildGender?> _askGender() => showDialog<ChildGender>(
@@ -562,5 +657,66 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
       // stale in-memory state after a restore that touched disk.
       ref.invalidate(boardNotifierProvider);
     }
+  }
+}
+
+/// Pops true when installed, false when the download failed, null on cancel.
+class _AiDownloadDialog extends StatefulWidget {
+  const _AiDownloadDialog(this.model);
+  final FillModel model;
+  @override
+  State<_AiDownloadDialog> createState() => _AiDownloadDialogState();
+}
+
+class _AiDownloadDialogState extends State<_AiDownloadDialog> {
+  /// null until the parent taps Download.
+  int? _percent;
+
+  /// The dialog is closing: the install's result must pop nothing.
+  bool _closed = false;
+
+  Future<void> _download() async {
+    setState(() => _percent = 0);
+    var ok = true;
+    try {
+      await widget.model.install((percent) {
+        if (mounted) setState(() => _percent = percent);
+      });
+    } catch (_) {
+      ok = false;
+    }
+    if (!_closed && mounted) Navigator.of(context).pop(ok);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = _percent;
+    return PopScope<bool>(
+      // Cancel and the system back button both come through here.
+      onPopInvokedWithResult: (_, result) {
+        _closed = true;
+        if (result == null && _percent != null) widget.model.cancelInstall();
+      },
+      child: AlertDialog(
+        title: const Text('Download the AI model?'),
+        content: percent == null
+            ? const Text('About 600 MB. Wi-Fi recommended.')
+            : LinearProgressIndicator(
+                key: const ValueKey('ai-download-progress'),
+                value: percent / 100,
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          if (percent == null)
+            FilledButton(
+              onPressed: _download,
+              child: const Text('Download'),
+            ),
+        ],
+      ),
+    );
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,8 +7,10 @@ import 'package:bolo/features/board/board_providers.dart';
 import 'package:bolo/features/parent/parent_screen.dart';
 import 'package:bolo/features/parent/record_sheet.dart';
 import 'package:bolo/features/core_board/core_vocab_provider.dart';
+import 'package:bolo/features/core_board/fill_ai.dart';
 import 'package:bolo/features/parent/photo_picker.dart';
 import 'package:bolo/models/board.dart';
+import 'package:bolo/services/ai_support.dart';
 import 'package:bolo/services/board_store.dart';
 import 'package:bolo/services/recording_player.dart';
 import 'package:bolo/services/settings_store.dart';
@@ -316,6 +319,162 @@ void main() {
         return File('${tmp.path}/settings.json').readAsString();
       });
       expect(saved, contains('"sentenceFill":"off"'));
+    });
+
+    group('AI', () {
+      late FakeFillModel model;
+      late SettingsStore store;
+      setUp(() => model = FakeFillModel()..installed = false);
+
+      Future<void> open(
+        WidgetTester tester, {
+        Future<bool> Function()? supported,
+        Settings settings = const Settings(),
+      }) async {
+        tester.view.physicalSize = const Size(800, 4000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        store = SettingsStore(tmp);
+        await tester.runAsync(() => store.save(settings));
+        await tester.pumpWidget(ProviderScope(overrides: [
+          boardStoreProvider.overrideWithValue(
+              BoardStore(tmp, loadDefault: () async => coreBoard)),
+          ttsProvider.overrideWithValue(tts),
+          recordingPlayerProvider.overrideWithValue(FakePlayer()),
+          docsDirProvider.overrideWithValue(tmp),
+          settingsStoreProvider.overrideWithValue(store),
+          coreVocabSourceProvider.overrideWithValue(() async => vocab),
+          aiSupportedProvider
+              .overrideWith((ref) => (supported ?? () async => true)()),
+          fillModelProvider.overrideWithValue(model),
+        ], child: const MaterialApp(home: ParentScreen())));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tapAi(WidgetTester tester) async {
+        await tester.tap(find.descendant(
+            of: find.byKey(const ValueKey('fill-segments')),
+            matching: find.text('AI')));
+        await settle(tester);
+      }
+
+      Future<void> tapText(WidgetTester tester, String text) async {
+        await tester.tap(find.text(text));
+        await settle(tester);
+      }
+
+      String saved() => File('${tmp.path}/settings.json').readAsStringSync();
+
+      testWidgets('AI is greyed out on an unsupported phone', (tester) async {
+        await open(tester, supported: () async => false);
+        await tapAi(tester);
+        expect(find.text('Download the AI model?'), findsNothing);
+        expect(saved(), contains('"sentenceFill":"rules"'));
+        expect(find.text('AI needs a newer phone.'), findsOneWidget);
+      });
+
+      testWidgets('AI is greyed out when the support check fails',
+          (tester) async {
+        await open(tester, supported: () async => throw Exception('channel'));
+        await tapAi(tester);
+        expect(find.text('Download the AI model?'), findsNothing);
+        expect(saved(), contains('"sentenceFill":"rules"'));
+        expect(find.text('AI needs a newer phone.'), findsOneWidget);
+      });
+
+      testWidgets('first pick asks before downloading', (tester) async {
+        await open(tester);
+        await tapAi(tester);
+        expect(find.text('Download the AI model?'), findsOneWidget);
+        expect(find.text('About 600 MB. Wi-Fi recommended.'), findsOneWidget);
+        expect(model.installs, 0);
+      });
+
+      testWidgets('download success switches to AI', (tester) async {
+        model.installGate = Completer<void>();
+        await open(tester);
+        await tapAi(tester);
+        await tapText(tester, 'Download');
+        expect(find.byKey(const ValueKey('ai-download-progress')),
+            findsOneWidget);
+        model.installGate!.complete();
+        await settle(tester);
+        await tester.pumpAndSettle(); // the installed check runs again
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(saved(), contains('"sentenceFill":"ai"'));
+        expect(find.byKey(const ValueKey('ai-remove')), findsOneWidget);
+      });
+
+      testWidgets('download failure leaves the setting', (tester) async {
+        model.installFails = true;
+        await open(tester);
+        await tapAi(tester);
+        await tapText(tester, 'Download');
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(saved(), contains('"sentenceFill":"rules"'));
+        expect(find.text('Download failed. Whole sentences is unchanged.'),
+            findsOneWidget);
+      });
+
+      testWidgets('cancel leaves the setting', (tester) async {
+        await open(tester);
+        await tapAi(tester);
+        await tapText(tester, 'Cancel');
+        expect(model.installs, 0);
+        expect(model.cancels, 0);
+        expect(saved(), contains('"sentenceFill":"rules"'));
+      });
+
+      testWidgets('cancel part way leaves the setting', (tester) async {
+        model.installGate = Completer<void>();
+        await open(tester);
+        await tapAi(tester);
+        await tapText(tester, 'Download');
+        await tapText(tester, 'Cancel');
+        expect(model.cancels, 1);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(ParentScreen), findsOneWidget);
+        expect(saved(), contains('"sentenceFill":"rules"'));
+        expect(find.textContaining('Download failed'), findsNothing);
+      });
+
+      testWidgets('already installed: no dialog', (tester) async {
+        model.installed = true;
+        await open(tester);
+        await tapAi(tester);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(saved(), contains('"sentenceFill":"ai"'));
+      });
+
+      testWidgets('AI picked but not installed: tapping AI asks again',
+          (tester) async {
+        await open(tester,
+            settings: const Settings(sentenceFill: SentenceFill.ai));
+        await tapAi(tester);
+        expect(find.text('Download the AI model?'), findsOneWidget);
+      });
+
+      testWidgets('remove deletes and goes back to Rules', (tester) async {
+        model.installed = true;
+        await open(tester,
+            settings: const Settings(sentenceFill: SentenceFill.ai));
+        await tester.tap(find.byKey(const ValueKey('ai-remove')));
+        await settle(tester);
+        await tester.pumpAndSettle(); // the installed check runs again
+        expect(model.removes, 1);
+        expect(saved(), contains('"sentenceFill":"rules"'));
+        expect(find.byKey(const ValueKey('ai-remove')), findsNothing);
+      });
+
+      testWidgets('the fell-back note shows once', (tester) async {
+        const note =
+            'AI stopped the app last time, so Whole sentences is back on Rules.';
+        await open(tester, settings: const Settings(aiFellBack: true));
+        expect(find.text(note), findsOneWidget);
+        await tapText(tester, 'OK');
+        expect(find.text(note), findsNothing);
+        expect(saved(), contains('"aiFellBack":false'));
+      });
     });
 
     testWidgets('record sheet for a core word has no label fields',

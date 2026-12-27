@@ -86,6 +86,12 @@ class FakeFillModel implements FillModel {
   bool fail = false;
   bool installFails = false;
   bool installed = true;
+  int installs = 0;
+  int cancels = 0;
+  int removes = 0;
+
+  /// When set, install stays pending until it completes.
+  Completer<void>? installGate;
 
   void complete(int call, String text) => _answers[call].complete(text);
 
@@ -93,13 +99,24 @@ class FakeFillModel implements FillModel {
   Future<bool> isInstalled() async => installed;
   @override
   Future<void> install(void Function(int percent) onProgress) async {
+    installs++;
     if (installFails) throw Exception('install failed');
+    if (installGate != null) await installGate!.future;
     onProgress(100);
     installed = true;
   }
 
   @override
-  Future<void> remove() async => installed = false;
+  Future<void> cancelInstall() async {
+    cancels++;
+    installGate?.completeError(Exception('cancelled'));
+  }
+
+  @override
+  Future<void> remove() async {
+    removes++;
+    installed = false;
+  }
   @override
   Future<String> answer({
     required String system,
