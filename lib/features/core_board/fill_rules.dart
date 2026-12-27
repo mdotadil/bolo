@@ -13,7 +13,7 @@ class FillToken {
 }
 
 typedef _Matcher = bool Function(FillToken);
-typedef _Rule = ({List<_Matcher> match, int take, String m, String f});
+typedef _Rule = ({List<_Matcher> match, String m, String f});
 
 final _ref = RegExp(r'\$(\d+)');
 
@@ -44,26 +44,20 @@ class FillRuleSet {
 
   static _Rule _rule(Object? raw, Map<String, Set<String>> sets) {
     final bad = FormatException('bad rule: $raw');
-    if (raw is! Map) throw bad;
+    // `take` is the old chained format.
+    if (raw is! Map || raw.containsKey('take')) throw bad;
     final match = raw['match'];
     if (match is! List || match.isEmpty) throw bad;
-    // take below 1 would never advance.
-    final take = raw['take'] ?? match.length;
-    if (take is! int || take < 1 || take > match.length) throw bad;
     final say = raw['say'];
     final m = say is Map ? say['m'] : say;
     final f = say is Map ? say['f'] : say;
     if (m is! String || f is! String) throw bad;
+    if (m.trim().isEmpty || f.trim().isEmpty) throw bad;
     for (final ref in _ref.allMatches('$m $f')) {
       final k = int.parse(ref[1]!);
       if (k < 1 || k > match.length) throw bad;
     }
-    return (
-      match: [for (final x in match) _matcher(x, sets)],
-      take: take,
-      m: m,
-      f: f,
-    );
+    return (match: [for (final x in match) _matcher(x, sets)], m: m, f: f);
   }
 
   static _Matcher _matcher(Object? raw, Map<String, Set<String>> sets) {
@@ -83,36 +77,25 @@ class FillRuleSet {
   }
 }
 
-/// Rewrites [tokens] left to right, the first matching rule winning.
+/// Says [tokens] with the first rule that covers the whole sentence, or as
+/// tapped when there is none.
 String fillWithRules(
   List<FillToken> tokens,
   FillRuleSet rules, {
   required bool female,
 }) {
-  bool matches(_Rule r, int p) {
-    if (p + r.match.length > tokens.length) return false;
-    for (var i = 0; i < r.match.length; i++) {
-      if (!r.match[i](tokens[p + i])) return false;
+  bool matches(_Rule r) {
+    if (r.match.length != tokens.length) return false;
+    for (var i = 0; i < tokens.length; i++) {
+      if (!r.match[i](tokens[i])) return false;
     }
     return true;
   }
 
-  final parts = <String>[];
-  var p = 0;
-  while (p < tokens.length) {
-    final rule = rules._rules.where((r) => matches(r, p)).firstOrNull;
-    if (rule == null) {
-      parts.add(tokens[p].label);
-      p++;
-    } else {
-      parts.add(
-        (female ? rule.f : rule.m).replaceAllMapped(
-          _ref,
-          (ref) => tokens[p + int.parse(ref[1]!) - 1].label,
-        ),
-      );
-      p += rule.take;
-    }
-  }
-  return parts.join(' ');
+  final rule = rules._rules.where(matches).firstOrNull;
+  if (rule == null) return tokens.map((t) => t.label).join(' ');
+  return (female ? rule.f : rule.m).replaceAllMapped(
+    _ref,
+    (ref) => tokens[int.parse(ref[1]!) - 1].label,
+  );
 }

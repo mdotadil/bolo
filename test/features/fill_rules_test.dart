@@ -8,9 +8,8 @@ const _json = r'''
 {"version": 1,
  "sets": {"places": ["park", "zoo"]},
  "rules": [
-  {"match": ["i", "not", "@describe"], "take": 1, "say": "I am"},
-  {"match": ["want", "@action"], "take": 1, "say": "$1 to"},
-  {"match": ["go", "#places"], "take": 1, "say": "$1 to the"},
+  {"match": ["i", "want", "go", "#places"], "say": "I want to go to the $4"},
+  {"match": ["i", "want", "@action"], "say": "I want to $3"},
   {"match": ["you", "@describe"], "say": {"m": "you are a $2 boy", "f": "you are a $2 girl"}},
   {"match": ["where", "@people"], "say": "$2 where is"},
   {"match": ["more"], "say": "first"},
@@ -32,10 +31,13 @@ void main() {
     expect(fillWithRules(tokens, rules, female: female), expected);
   });
 
-  check('take 1 rules chain', [
+  final want = t('want', WordType.action);
+  final go = t('go', WordType.action);
+
+  check('a pattern covers the whole sentence', [
     t('i'),
-    t('want', WordType.action),
-    t('go', WordType.action),
+    want,
+    go,
     t('park', WordType.thing),
   ], 'I want to go to the park');
   check(r'$n reorders', [
@@ -48,6 +50,10 @@ void main() {
     'you are a happy girl',
     female: true,
   );
+  check('gender picks the m form', [
+    t('you', WordType.people),
+    t('happy', WordType.describe),
+  ], 'you are a happy boy');
   check('first rule in file order wins', [
     t('more', WordType.describe),
   ], 'first');
@@ -56,38 +62,54 @@ void main() {
     t('ball', WordType.thing),
   ], 'water ball');
   check('empty sentence', [], '');
-  check('rule longer than what is left does not match', [
-    t('want', WordType.action),
-  ], 'want');
-  check('set miss does not match', [
-    t('go', WordType.action),
-    t('ball', WordType.thing),
-  ], 'go ball');
-  check('null type matches no @type', [
-    t('want', WordType.action),
-    t('photo'),
-  ], 'want photo');
-  check('take 1 leaves the looked-ahead words in place', [
+  check('a pattern shorter than the sentence does not match', [
     t('i'),
-    t('not', WordType.little),
-    t('happy', WordType.describe),
-  ], 'I am not happy');
+    want,
+    go,
+    t('ball', WordType.thing),
+  ], 'I want go ball');
+  check('a pattern longer than the sentence does not match', [
+    t('i'),
+    want,
+  ], 'I want');
+  check('a word before the pattern stops the match', [
+    t('mom', WordType.people),
+    t('i'),
+    want,
+    go,
+  ], 'mom I want go');
+  check('set miss does not match', [
+    t('i'),
+    want,
+    go,
+    t('shop', WordType.thing),
+  ], 'I want go shop');
+  check('null type matches no @type', [
+    t('i'),
+    want,
+    t('photo'),
+  ], 'I want photo');
 
-  test('malformed file throws FormatException', () {
-    for (final bad in [
-      '{"rules":[{"match":"oops","say":"x"}]}',
-      '{"rules":[{"match":["@nonsense"],"say":"x"}]}',
-      '{"rules":[{"match":["#nowhere"],"say":"x"}]}',
-      '{"rules":[{"match":["a"],"take":0,"say":"x"}]}',
-      r'{"rules":[{"match":["a"],"say":"$2"}]}',
-    ]) {
+  for (final (name, rule) in [
+    ('match is not a list', '{"match":"oops","say":"x"}'),
+    ('unknown @type', '{"match":["@nonsense"],"say":"x"}'),
+    ('unknown #set', '{"match":["#nowhere"],"say":"x"}'),
+    ('empty match', '{"match":[],"say":"x"}'),
+    (r'$k beyond the match', r'{"match":["a"],"say":"$2"}'),
+    ('blank say', '{"match":["a"],"say":" "}'),
+    ('blank m', '{"match":["a"],"say":{"m":"","f":"x"}}'),
+    ('blank f', '{"match":["a"],"say":{"m":"x","f":""}}'),
+    ('old take key', '{"match":["a"],"take":1,"say":"x"}'),
+  ]) {
+    test('FormatException: $name', () {
       expect(
-        () => FillRuleSet.fromJson(jsonDecode(bad) as Map<String, dynamic>),
+        () => FillRuleSet.fromJson(
+          jsonDecode('{"rules":[$rule]}') as Map<String, dynamic>,
+        ),
         throwsFormatException,
-        reason: bad,
       );
-    }
-  });
+    });
+  }
 
   test('empty rule set passes words through', () {
     expect(
