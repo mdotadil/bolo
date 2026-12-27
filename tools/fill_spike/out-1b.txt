@@ -1,0 +1,94 @@
+===== Gemma 3 1B (Q4, 806 MB) =====
+--- English
+  tiles: I want go park
+   want: I want to go to the park.
+    got: I want to go to the park.   (1.5s)
+  tiles: I hungry
+   want: I am hungry.
+    got: I am hungry.   (0.2s)
+  tiles: where mom
+   want: Where is mom?
+    got: Where is mom?   (0.2s)
+  tiles: I not want milk
+   want: I do not want milk.
+    got: I don’t want milk.   (0.3s)
+  tiles: open bottle
+   want: Open the bottle.
+    got: Open bottle.   (0.2s)
+  tiles: I want eat apple
+   want: I want to eat an apple.
+    got: I want to eat apple.   (0.2s)
+  tiles: I like play ball
+   want: I like to play ball.
+    got: I like to play ball.   (0.2s)
+  tiles: more water
+   want: More water.
+    got: More water.   (0.1s)
+  tiles: he tired
+   want: He is tired.
+    got: He is tired.   (0.4s)
+  tiles: I want go toilet
+   want: I want to go to the toilet.
+    got: I want to go toilet.   (0.3s)
+--- Urdu
+  tiles: میں چاہیے جانا پارک
+   want: مجھے پارک جانا ہے۔
+    got: میں پارک جاؤں گا۔   (0.6s)
+  tiles: میں بھوک لگی ہے
+   want: مجھے بھوک لگی ہے۔
+    got: مجھے بھوک لگی ہے۔   (0.5s)
+  tiles: کہاں امی
+   want: امی کہاں ہیں؟
+    got: امی کہاں ہے؟   (0.3s)
+  tiles: میں نہیں چاہیے دودھ
+   want: مجھے دودھ نہیں چاہیے۔
+    got: میں نہیں چاہیے۔   (0.1s)
+  tiles: کھولو بوتل
+   want: بوتل کھولو۔
+    got: بوتل کہاں ఉంది؟   (0.2s)
+  tiles: میں چاہیے کھانا سیب
+   want: مجھے سیب کھانا ہے۔
+    got: مجھے کھانا چاہیے۔   (0.1s)
+  tiles: میں پسند کھیلنا گیند
+   want: مجھے گیند کھیلنا پسند ہے۔
+    got: میں کھیلنا پسند کرتا ہوں۔   (0.1s)
+  tiles: اور پانی
+   want: اور پانی۔
+    got: پانی کہاں؟   (0.1s)
+  tiles: وہ تھکن ہو رہی ہے
+   want: اسے تھکن ہو رہی ہے۔
+    got: اس میں تھکن ہے۔   (0.1s)
+  tiles: میں چاہیے جانا ٹوائلٹ
+   want: مجھے ٹوائلٹ جانا ہے۔
+    got: میں جا سکتا ہوں/جتانی۔   (0.2s)
+--- Arabic
+  tiles: أنا أريد أذهب الحديقة
+   want: أنا أريد أن أذهب إلى الحديقة.
+    got: أنا أريد الذهاب إلى الحديقة.   (0.4s)
+  tiles: أنا جوعان
+   want: أنا جوعان.
+    got: أنا جائع.   (0.3s)
+  tiles: أين ماما
+   want: أين ماما؟
+    got: أين ماما؟   (0.1s)
+  tiles: أنا مو أريد حليب
+   want: أنا لا أريد حليب.
+    got: لا أريد حليبًا.   (0.2s)
+  tiles: افتح قارورة
+   want: افتح القارورة.
+    got: افتح القارورة.   (0.2s)
+  tiles: أنا أريد أكل تفاح
+   want: أنا أريد أن آكل تفاحًا.
+    got: أريد أكل تفاحة.   (0.2s)
+  tiles: أنا أحب لعب كرة
+   want: أنا أحب لعب الكرة.
+    got: أحب اللعب بالكرة.   (0.2s)
+  tiles: المزيد ماء
+   want: المزيد من الماء.
+    got: أين المزيد من الماء؟   (0.1s)
+  tiles: هو تعبان
+   want: هو تعبان.
+    got: هو تعبان.   (0.1s)
+  tiles: أنا أريد أذهب الحمام
+   want: أنا أريد أن أذهب إلى الحمام.
+    got: أنا أريد الذهاب إلى الحمام.   (0.2s)
