@@ -119,6 +119,7 @@ The tiles are in the order the child taps them. The last column marks the ones I
 | میں + چھوٹا + بھوک لگی ہے | میں چھوٹا بھوک لگی ہے | left as tapped |
 | وہ + خوش + سالگرہ | وہ خوش سالگرہ | left as tapped |
 | امی + بھوک لگی ہے | امی بھوک لگی ہے | left as tapped |
+| امی + ہو گیا | امی ہو گیا | left as tapped |
 | امی + طبیعت خراب ہے | امی طبیعت خراب ہے | left as tapped |
 | امی + سر + درد ہو رہا ہے | امی سر درد ہو رہا ہے | left as tapped |
 | وہ + نہیں + درد ہو رہا ہے | اسے درد نہیں ہو رہا |  |
