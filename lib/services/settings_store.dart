@@ -60,15 +60,17 @@ class Settings {
       };
 }
 
-/// aiLoading true means the last model load killed the app: back to rules,
-/// with a note.
-Settings recoverFromAiCrash(Settings s) => s.aiLoading
-    ? s.copyWith(
-        sentenceFill: SentenceFill.rules,
-        aiLoading: false,
-        aiFellBack: true,
-      )
-    : s;
+/// aiLoading true means the last model load killed the app: AI goes back to
+/// rules, with a note. A parent's Off or Rules stays.
+Settings recoverFromAiCrash(Settings s) {
+  if (!s.aiLoading) return s;
+  final wasAi = s.sentenceFill == SentenceFill.ai;
+  return s.copyWith(
+    sentenceFill: wasAi ? SentenceFill.rules : null,
+    aiLoading: false,
+    aiFellBack: wasAi ? true : null,
+  );
+}
 
 /// settings.json store with BoardStore's exact durability pattern:
 /// tmp+rename atomic writes; corrupt file set aside as .corrupt + defaults.

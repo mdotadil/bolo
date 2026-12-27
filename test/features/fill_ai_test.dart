@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +20,21 @@ const _board = '''
 ''';
 
 SymbolCard _card(String word) =>
-    SymbolCard(id: word.toLowerCase(), labels: {'en': word});
+    SymbolCard(id: word.toLowerCase(), labels: {'en': word, 'es': '$word-es'});
+
+const _rules =
+    '{"rules": [{"match": ["i", "want", "go"], "say": "I want to go"}]}';
+
+/// Holds the marker write open, so the request can change under it.
+class _SlowMarkerStore extends SettingsStore {
+  _SlowMarkerStore(super.dir);
+  final release = Completer<void>();
+  @override
+  Future<void> save(Settings settings) async {
+    if (settings.aiLoading) await release.future;
+    await super.save(settings);
+  }
+}
 
 void main() {
   late Directory tmp;
@@ -38,8 +53,10 @@ void main() {
   Future<void> start({
     SentenceFill fill = SentenceFill.ai,
     bool withModel = true,
+    SettingsStore? settings,
+    String? rules,
   }) async {
-    final store = SettingsStore(tmp);
+    final store = settings ?? SettingsStore(tmp);
     await store.save(Settings(sentenceFill: fill));
     container = ProviderContainer(
       overrides: [
@@ -50,7 +67,7 @@ void main() {
         coreVocabSourceProvider.overrideWithValue(
           () async => '{"words": [], "folders": [], "layouts": {}}',
         ),
-        fillRulesSourceProvider.overrideWithValue((_) async => null),
+        fillRulesSourceProvider.overrideWithValue((_) async => rules),
         if (withModel) fillModelProvider.overrideWithValue(model),
       ],
     );
@@ -169,6 +186,82 @@ void main() {
     expect(marker(), isFalse);
   });
 
+  Future<void> setFill(SentenceFill value) =>
+      container.read(settingsProvider.notifier).setSentenceFill(value);
+
+  test('leaving AI in flight: the line follows the rules', () async {
+    await start(rules: _rules);
+    addAll();
+    await pause();
+    await setFill(SentenceFill.rules);
+    await tick();
+    expect(line(), 'I want to go');
+    model.complete(0, 'I want to go.');
+    await tick();
+    expect(line(), 'I want to go');
+  });
+
+  test('clearing the bar in flight drops the late answer', () async {
+    await start();
+    addAll();
+    await pause();
+    container.read(sentenceProvider.notifier).clear();
+    await tick();
+    expect(line(), '');
+    model.complete(0, 'I want to go.');
+    await tick();
+    expect(line(), '');
+  });
+
+  test('clearing the bar after an answer empties the line', () async {
+    await start();
+    addAll();
+    await pause();
+    model.complete(0, 'I want to go.');
+    await tick();
+    container.read(sentenceProvider.notifier).clear();
+    await tick();
+    expect(line(), '');
+  });
+
+  test('a language change in flight asks again in that language', () async {
+    await start();
+    addAll();
+    await pause();
+    await container
+        .read(boardNotifierProvider.notifier)
+        .setActiveLanguage('es');
+    await tick();
+    model.complete(0, 'I want to go.');
+    await pause();
+    expect(line(), 'I-es want-es go-es');
+    expect(model.calls, hasLength(2));
+    expect(model.calls.last.system, contains('Spanish'));
+    expect(model.calls.last.words, 'I-es want-es go-es');
+  });
+
+  test('disposed while the first call is pending: no error later', () async {
+    await start();
+    addAll();
+    await pause();
+    container.dispose();
+    model.complete(0, 'I want to go.');
+    await tick();
+  });
+
+  test('the request went away during the marker write: no call', () async {
+    final store = _SlowMarkerStore(tmp);
+    await start(settings: store);
+    addAll();
+    await pause();
+    container.read(sentenceProvider.notifier).clear();
+    await tick();
+    store.release.complete();
+    await tick();
+    expect(model.calls, isEmpty);
+    expect(marker(), isFalse);
+  });
+
   test('guardAnswer', () {
     expect(guardAnswer('I want to go.\nExtra', 3), 'I want to go.');
     expect(guardAnswer('  ', 1), isNull);
@@ -188,5 +281,23 @@ void main() {
     for (final language in ['en', 'ur', 'ar', 'fr', 'es']) {
       expect(fillPrompt(language).shots, hasLength(3), reason: language);
     }
+  });
+
+  test('fillPrompt examples are the tested ones (spec appendix)', () {
+    expect(fillPrompt('en').shots, [
+      ('I want drink juice', 'I want to drink juice.'),
+      ('you happy', 'You are happy.'),
+      ('where ball', 'Where is the ball?'),
+    ]);
+    expect(fillPrompt('ur').shots, [
+      ('میں چاہیے پانی', 'مجھے پانی چاہیے۔'),
+      ('آپ خوش', 'آپ خوش ہیں۔'),
+      ('کہاں گیند', 'گیند کہاں ہے؟'),
+    ]);
+    expect(fillPrompt('ar').shots, [
+      ('أنا أريد شرب عصير', 'أنا أريد أن أشرب عصيرًا.'),
+      ('أنت سعيد', 'أنت سعيد.'),
+      ('أين كرة', 'أين الكرة؟'),
+    ]);
   });
 }

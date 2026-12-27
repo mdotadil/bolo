@@ -145,10 +145,15 @@ class AiFillNotifier extends Notifier<AiFill?> {
   AiFillRequest? _waiting;
   bool _running = false;
   bool _loaded = false;
+  bool _disposed = false;
 
   @override
   AiFill? build() {
-    ref.onDispose(() => _pause?.cancel());
+    _disposed = false;
+    ref.onDispose(() {
+      _disposed = true;
+      _pause?.cancel();
+    });
     ref.listen(aiFillRequestProvider, (_, next) {
       if (next == null) state = null;
       _schedule(next);
@@ -171,7 +176,7 @@ class AiFillNotifier extends Notifier<AiFill?> {
   Future<void> _drain() async {
     if (_running) return;
     _running = true;
-    while (_waiting != null) {
+    while (!_disposed && _waiting != null) {
       final request = _waiting!;
       _waiting = null;
       await _answer(request);
@@ -187,6 +192,10 @@ class AiFillNotifier extends Notifier<AiFill?> {
       final model = ref.read(fillModelProvider);
       final prompt = fillPrompt(request.language);
       if (loading) await settings.setAiLoading(true);
+      // The request can go away during the write: no load for nothing.
+      if (_disposed || ref.read(aiFillRequestProvider)?.key != request.key) {
+        return;
+      }
       final raw = await model.answer(
         system: prompt.system,
         shots: prompt.shots,
@@ -200,7 +209,7 @@ class AiFillNotifier extends Notifier<AiFill?> {
     } catch (_) {
       // The line stays the plain words.
     } finally {
-      if (loading) await settings.setAiLoading(false);
+      if (loading && !_disposed) await settings.setAiLoading(false);
     }
   }
 }

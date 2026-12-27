@@ -71,6 +71,16 @@ void main() {
     expect(s.supporterUnlocked, isTrue);
   });
 
+  test('recoverFromAiCrash keeps Off and Rules, with no note', () {
+    for (final fill in [SentenceFill.off, SentenceFill.rules]) {
+      final s = recoverFromAiCrash(
+          Settings(sentenceFill: fill, aiLoading: true));
+      expect(s.sentenceFill, fill);
+      expect(s.aiLoading, isFalse, reason: fill.name);
+      expect(s.aiFellBack, isFalse, reason: fill.name);
+    }
+  });
+
   test('recoverFromAiCrash leaves a clean start alone', () {
     const s = Settings(sentenceFill: SentenceFill.ai);
     expect(recoverFromAiCrash(s), same(s));
