@@ -26,6 +26,28 @@ void main() {
     expect(File('${tmp.path}/settings.json.tmp').existsSync(), isFalse);
   });
 
+  test('overlapping saves leave the newest settings on disk', () async {
+    const older = Settings(telemetryEnabled: false);
+    const newer = Settings(
+        supporterUnlocked: true, sentenceFill: SentenceFill.off, aiLoading: true);
+    final store = SettingsStore(tmp);
+    final file = File('${tmp.path}/settings.json');
+    for (var i = 0; i < 300; i++) {
+      await Future.wait([store.save(older), store.save(newer)]);
+      expect(file.readAsStringSync(), jsonEncode(newer.toJson()),
+          reason: 'run $i');
+    }
+  });
+
+  test('a failed save does not block the next one', () async {
+    final dir = Directory('${tmp.path}/later');
+    final store = SettingsStore(dir);
+    await store.save(const Settings(telemetryEnabled: false));
+    dir.createSync();
+    await store.save(const Settings(supporterUnlocked: true));
+    expect((await SettingsStore(dir).load()).supporterUnlocked, isTrue);
+  });
+
   test('missing keys fall back to defaults (forward compatibility)',
       () async {
     File('${tmp.path}/settings.json').writeAsStringSync('{}');
@@ -55,6 +77,22 @@ void main() {
     final s = await store.load();
     expect(s.aiLoading, isTrue);
     expect(s.aiFellBack, isTrue);
+  });
+
+  test('aiModelMissing round-trips', () async {
+    final store = SettingsStore(tmp);
+    await store.save(const Settings(aiModelMissing: true));
+    expect((await store.load()).aiModelMissing, isTrue);
+  });
+
+  test('a file from the released version loads unchanged', () async {
+    File('${tmp.path}/settings.json').writeAsStringSync(
+        '{"telemetryEnabled":false,"supporterUnlocked":true}');
+    final s = await SettingsStore(tmp).load();
+    expect(s.telemetryEnabled, isFalse);
+    expect(s.supporterUnlocked, isTrue);
+    expect(s.sentenceFill, SentenceFill.rules);
+    expect(s.aiModelMissing, isFalse);
   });
 
   test('recoverFromAiCrash goes back to rules with a note', () {

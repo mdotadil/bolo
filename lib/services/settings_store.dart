@@ -18,6 +18,7 @@ class Settings {
   final SentenceFill sentenceFill;
   final bool aiLoading; // set while the model loads; still set = it killed us
   final bool aiFellBack; // note for the parent after that
+  final bool aiModelMissing; // note: AI was on, its model not on this phone
 
   const Settings({
     this.telemetryEnabled = true,
@@ -25,6 +26,7 @@ class Settings {
     this.sentenceFill = SentenceFill.rules,
     this.aiLoading = false,
     this.aiFellBack = false,
+    this.aiModelMissing = false,
   });
 
   Settings copyWith({
@@ -33,6 +35,7 @@ class Settings {
     SentenceFill? sentenceFill,
     bool? aiLoading,
     bool? aiFellBack,
+    bool? aiModelMissing,
   }) =>
       Settings(
         telemetryEnabled: telemetryEnabled ?? this.telemetryEnabled,
@@ -40,6 +43,7 @@ class Settings {
         sentenceFill: sentenceFill ?? this.sentenceFill,
         aiLoading: aiLoading ?? this.aiLoading,
         aiFellBack: aiFellBack ?? this.aiFellBack,
+        aiModelMissing: aiModelMissing ?? this.aiModelMissing,
       );
 
   factory Settings.fromJson(Map<String, dynamic> json) => Settings(
@@ -49,6 +53,7 @@ class Settings {
             SentenceFill.rules,
         aiLoading: json['aiLoading'] as bool? ?? false,
         aiFellBack: json['aiFellBack'] as bool? ?? false,
+        aiModelMissing: json['aiModelMissing'] as bool? ?? false,
       );
 
   Map<String, dynamic> toJson() => {
@@ -57,6 +62,7 @@ class Settings {
         'sentenceFill': sentenceFill.name,
         'aiLoading': aiLoading,
         'aiFellBack': aiFellBack,
+        'aiModelMissing': aiModelMissing,
       };
 }
 
@@ -99,8 +105,26 @@ class SettingsStore {
     return _current = const Settings();
   }
 
-  Future<void> save(Settings settings) async {
-    _current = settings;
+  Settings? _unsaved;
+  Future<void>? _saving;
+
+  /// One write at a time: two at once would mix their texts in the tmp file.
+  /// Ends when the newest settings are written.
+  Future<void> save(Settings settings) {
+    _current = _unsaved = settings;
+    return _saving ??= _saveAll();
+  }
+
+  Future<void> _saveAll() async {
+    while (_unsaved != null) {
+      final next = _unsaved!;
+      _unsaved = null;
+      await _write(next);
+    }
+    _saving = null;
+  }
+
+  Future<void> _write(Settings settings) async {
     try {
       final tmp = File('${_file.path}.tmp');
       await tmp.writeAsString(jsonEncode(settings.toJson()), flush: true);
@@ -145,4 +169,11 @@ class SettingsNotifier extends AsyncNotifier<Settings> {
 
   Future<void> clearAiFellBack() =>
       _update(_settings.copyWith(aiFellBack: false));
+
+  /// AI is on and its model is not on this phone: Rules, with a note.
+  Future<void> setAiModelMissing() => _update(_settings.copyWith(
+      sentenceFill: SentenceFill.rules, aiModelMissing: true));
+
+  Future<void> clearAiModelMissing() =>
+      _update(_settings.copyWith(aiModelMissing: false));
 }
