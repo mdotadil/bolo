@@ -90,18 +90,27 @@ Rule sets are data: one JSON file per language under `assets/fill/` (`en.json`, 
   "version": 1,
   "sets": { "places": ["park", "shop", "zoo"], "an": ["apple", "egg"] },
   "rules": [
-    { "match": ["i", "not", "@describe"], "take": 1, "say": "I am" },
-    { "match": ["want", "@action"], "take": 1, "say": "$1 to" },
-    { "match": ["go", "#places"], "take": 1, "say": "$1 to the" },
+    { "match": ["i", "want", "go", "#places"], "say": "I want to go to the $4" },
+    { "match": ["i", "want", "@action"], "say": "I want to $3" },
     { "match": ["i", "want", "@action", "@thing"], "say": "مجھے $4 $3 ہے" }
   ]
 }
 ```
 
 - A matcher is a word id (`want`), a word type (`@action`, the existing `WordType` names) or a named set of ids from the same file (`#places`).
-- `say` is the text that replaces the taken words. `$n` is the label of the nth matched word in the active language and gender. `say` can also be `{"m": ..., "f": ...}`, picked by the child's gender, the same convention the labels use.
-- `take` is how many of the matched words the rule replaces. Default: all of them. `take: 1` lets a rule look ahead without using up the next word, so rules can chain: "want to" then "go to the" then "park".
-- The engine walks the sentence left to right. At each position the first rule in file order that matches wins. If none matches, the word's own label is used. Results are joined with spaces.
+- **A rule matches only when it covers the whole tapped sentence, first word to last.** The first rule in file order that matches wins. If none matches, the words are spoken as tapped.
+- `say` is the whole sentence. `$n` is the label of the nth matched word in the active language and gender. `say` can also be `{"m": ..., "f": ...}`, picked by the child's gender, the same convention the labels use.
+
+**Changed during the build (2026-12-27).** The first version let short rules fire anywhere in the sentence and chain (`take: 1`: "want to" then "go to the" then "park"). Two review rounds kept finding short rules firing next to words they did not expect: "mom not want water" came out as "mom do not want water", and in Urdu "I sad not want school" came out as "not sad, want school". Each fix added guard rules and brought new mistakes. With whole-sentence patterns every sentence the rules can say is one a pattern names in full, so it can be listed and checked. The cost: a sentence with no pattern is spoken as tapped, even if part of it could have been filled.
+
+**What a pattern may do (decided during the build):**
+
+- Add only small words: articles, "my", forms of be, do and have, "to", prepositions; in Urdu postpositions, helper verbs, case and agreement forms. It may swap a tapped verb only for the form Urdu grammar needs with that noun.
+- Never add a verb or noun the child did not tap. "I want park" stays as tapped; it does not become "I want to go to the park".
+- Never guess that a thing belongs to a person. Ownership is said only with the "mine" tile. Urdu اپنا only when the subject is "I".
+- After a person word (mom, dad, teacher, friend), need and body words (hungry, thirsty, tired, scared, itchy, hot, cold, sick, hurt) and "all done" stay as tapped: "mom hungry" is as likely "Mom, I am hungry" as "mom is hungry".
+- Never drop a tapped word or change its meaning. An honest gap beats a wrong sentence.
+
 - A parent's photo word in a folder matches the type of its folder and uses its own label.
 - No automatic capital letters or punctuation.
 
@@ -181,7 +190,7 @@ Tile labels exactly as on the board. Adil: the Urdu column is yours to correct.
 
 ## Approaches considered
 
-1. **Add-only rules.** A list per language that only adds words between tapped words. Smallest build, no size cost, never changes a tapped word. Cannot do Urdu, which needs a different word order and different word forms. Not picked on its own: its job is covered by rewrite rules with `take: 1`.
+1. **Add-only rules.** A list per language that only adds words between tapped words. Smallest build, no size cost, never changes a tapped word. Cannot do Urdu, which needs a different word order and different word forms. Not picked on its own: its job is covered by rewrite rules.
 2. **Rewrite rules (picked).** Rules that can add, reorder and change forms. The only on-device way to get Urdu that is known to work. About twice the work of add-only, and each language's rules need a native check.
 3. **Local AI model (picked, as the second engine).** Good English and Arabic in the test, poor Urdu, a 584 MB download, newer phones only, can drop or change a tapped word. Picked so it can be compared with rules on real phones.
 4. **Online AI rewrite.** Best sentences in every language. Needs internet and a server, sends a child's words off the phone, adds a wait before speech, costs money per use. Turned down by Adil.
@@ -245,7 +254,7 @@ Tile labels exactly as on the board. Adil: the Urdu column is yours to correct.
 ## Verification
 
 - `flutter analyze` clean. `flutter test --concurrency=1` green: the 205 on the base plus new ones:
-  - engine: first match wins, `take`, `$n`, gender forms, sets, types, photo words, pass-through with no rule file;
+  - engine: whole-sentence match, first match wins, `$n`, gender forms, sets, types, photo words, pass-through with no rule file;
   - golden sentences: at least 30 per language for English and Urdu, including the seed table;
   - guard: every word id, type and set named in a rule file exists in `core_board.json`;
   - bar: the line shows, follows delete and clear, and the bar height does not change as tiles are added;

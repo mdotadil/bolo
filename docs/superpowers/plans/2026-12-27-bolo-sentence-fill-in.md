@@ -81,9 +81,8 @@ const _json = r'''
 {"version": 1,
  "sets": {"places": ["park", "zoo"]},
  "rules": [
-  {"match": ["i", "not", "@describe"], "take": 1, "say": "I am"},
-  {"match": ["want", "@action"], "take": 1, "say": "$1 to"},
-  {"match": ["go", "#places"], "take": 1, "say": "$1 to the"},
+  {"match": ["i", "want", "go", "#places"], "say": "I want to go to the $4"},
+  {"match": ["i", "want", "@action"], "say": "I want to $3"},
   {"match": ["you", "@describe"], "say": {"m": "you are a $2 boy", "f": "you are a $2 girl"}},
   {"match": ["where", "@people"], "say": "$2 where is"},
   {"match": ["more"], "say": "first"},
@@ -96,24 +95,26 @@ One test per line, each asserting `fillWithRules(tokens, rules, female: false)` 
 
 | Test name | Tokens | Expected |
 |---|---|---|
-| `take 1 rules chain` | i, want(action), go(action), park(thing) | `I want to go to the park` |
+| `a pattern covers the whole sentence` | i, want(action), go(action), park(thing) | `I want to go to the park` |
 | `$n reorders` | where(question), mom(people) | `mom where is` |
 | `gender picks the f form` (female: true) | you(people), happy(describe) | `you are a happy girl` |
+| `gender picks the m form` | you(people), happy(describe) | `you are a happy boy` |
 | `first rule in file order wins` | more(describe) | `first` |
 | `no rule: labels joined` | water(thing), ball(thing) | `water ball` |
 | `empty sentence` | (none) | `` |
-| `rule longer than what is left does not match` | want(action) | `want` |
-| `set miss does not match` | go(action), ball(thing) | `go ball` |
-| `null type matches no @type` | want(action), photo(null) | `want photo` |
-| `take 1 leaves the looked-ahead words in place` | i, not(little), happy(describe) | `I am not happy` |
+| `a pattern shorter than the sentence does not match` | i, want(action), go(action), ball(thing) | `I want go ball` |
+| `a pattern longer than the sentence does not match` | i, want(action) | `I want` |
+| `a word before the pattern stops the match` | mom(people), i, want(action), go(action) | `mom I want go` |
+| `set miss does not match` | i, want(action), go(action), shop(thing) | `I want go shop` |
+| `null type matches no @type` | i, want(action), photo(null) | `I want photo` |
 
-Plus: `FillRuleSet.fromJson` throws `FormatException` for `{"rules":[{"match":"oops","say":"x"}]}` and for a rule with `"@nonsense"`. `FillRuleSet.empty` passes `i, want` through as `I want`.
+Plus: `FillRuleSet.fromJson` throws `FormatException` for `{"rules":[{"match":"oops","say":"x"}]}`, for a rule with `"@nonsense"`, an unknown `#set`, an empty `match`, a `$k` beyond the match length, a blank `say`, and a rule that has a `take` key (the old chained format). `FillRuleSet.empty` passes `i, want` through as `I want`.
 
 - [ ] **Step 2: Run to see them fail.** `flutter test --concurrency=1 test/features/fill_rules_test.dart`. Expected: compile error, `fill_rules.dart` not found.
 
 - [ ] **Step 3: Implement `fill_rules.dart`.** The algorithm the tests do not fully pin:
   - A matcher is a word id, `@<WordType name>`, or `#<set name>` from the file's `sets`.
-  - Walk left to right. At position `p` take the first rule in file order whose matchers all match tokens `p..p+n-1`. Emit its `say` (the `m` or `f` form when `say` is a map) with each `$k` replaced by the label of the k-th matched token (1-based). Advance by `take` (default: the match length). No rule: emit the token's label, advance by 1.
+  - Take the first rule in file order whose match is exactly as long as the sentence and whose matchers all match, word by word. Emit its `say` (the `m` or `f` form when `say` is a map) with each `$k` replaced by the label of the k-th token (1-based). No rule: the labels as tapped. (Amended 2026-12-27 during the build: the first version let short rules fire anywhere and chain with `take`; see the spec, "Changed during the build".)
   - Join emitted parts with one space. No capital letters or punctuation are added.
 
 - [ ] **Step 4: Run to see them pass.** Same command. Expected: all pass. Then `flutter analyze lib/features/core_board/fill_rules.dart`: no issues.
@@ -154,7 +155,7 @@ Tests: `english goldens`, `urdu goldens` (each pair equals `fillWithRules`), `bo
 
 - [ ] **Step 3: Write `assets/fill/en.json`** and add the asset folder to `pubspec.yaml`. Cover at least: want or like before an action ("to"), go or come before a place ("to the", but "go home" and "go to school" without "the"), a person before a describing word (am, is, are by person), `not` after a person (do not, am not), where or who before a person or thing ("is"), an action before a countable thing (a, an, the). "more water" must stay "more water".
 
-- [ ] **Step 4: Write `assets/fill/ur.json`.** Urdu puts the verb last and changes the person's form (میں becomes مجھے, وہ becomes اسے), so most rules replace the whole run (no `take`). Use `{"m","f"}` where the verb agrees with the child. Where no rule fits, leave the words as tapped.
+- [ ] **Step 4: Write `assets/fill/ur.json`.** Urdu puts the verb last and changes the person's form (میں becomes مجھے, وہ becomes اسے), so each pattern says the whole sentence. Use `{"m","f"}` where the verb agrees with the child. Where no rule fits, leave the words as tapped.
 
 - [ ] **Step 5: Run to see them pass.** Same command. Expected: all pass.
 
@@ -231,7 +232,7 @@ Future<void> speakSentence(List<SymbolCard> cards,
 - [ ] **Step 1: Write the failing tests.**
   - `sentence_bar_test.dart`: `line null: bar is today's height` (`tester.getSize(find.byType(SentenceBar)).height == 84`); `line set: bar is 24 taller with no tiles and with five tiles` (108 both times); `line text shows` (`find.text('I want to go')` inside key `sentence-line`); `empty line still keeps its height`; `a 20-word line does not overflow` (no exception from `tester.takeException()`).
   - `speech_service_test.dart`: `text is spoken as one utterance` (`speakSentence(cards, language: 'en', text: 'I want to go')` gives `tts.calls` containing `speak:I want to go`); `no voice: text is ignored and words play one by one` (with `tts.unavailable.add('ur-PK')` the calls match today's word-by-word test).
-  - `core_board_screen_test.dart`: add `settingsStoreProvider.overrideWithValue(SettingsStore(tmp))` and a `fillRulesSourceProvider` override to the `pump` helper. Tests: `line follows the tiles` (rules `{"match":["want","@action"],"take":1,"say":"$1 to"}`, tap I, want, go: line is `I want to go`; tap delete last: `I want`; tap clear: empty and the key is still there); `Speak says the line` (`tts.calls` contains `speak:I want to go`); `Off: no line and plain speech` (write `{"sentenceFill":"off"}` to `tmp/settings.json` first: no `sentence-line` key, `speak:I want go`); `broken rule file: plain words` (source returns `'{not json'`: line `I want go`, no exception); `no rule file: plain words` (source returns null); `language change rebuilds the line` (the source returns the rules for `en` and null otherwise; with I, want, go on the bar call `setActiveLanguage('ur')` through the notifier: the line is `I want جاتا`, the test vocab's labels); `photo word matches its folder's type and uses its own label` (rule `{"match":["want","@thing"],"take":1,"say":"$1 the"}`, a custom word `Ali` in the food folder tapped after `want`: line is `want the Ali`).
+  - `core_board_screen_test.dart`: add `settingsStoreProvider.overrideWithValue(SettingsStore(tmp))` and a `fillRulesSourceProvider` override to the `pump` helper. Tests: `line follows the tiles` (rules `{"match":["i","want","@action"],"say":"I want to $3"}`, tap I, want, go: line is `I want to go`; tap delete last: `I want`; tap clear: empty and the key is still there); `Speak says the line` (`tts.calls` contains `speak:I want to go`); `Off: no line and plain speech` (write `{"sentenceFill":"off"}` to `tmp/settings.json` first: no `sentence-line` key, `speak:I want go`); `broken rule file: plain words` (source returns `'{not json'`: line `I want go`, no exception); `no rule file: plain words` (source returns null); `language change rebuilds the line` (the source returns the rules for `en` and null otherwise; with I, want, go on the bar call `setActiveLanguage('ur')` through the notifier: the line is `I want جاتا`, the test vocab's labels); `photo word matches its folder's type and uses its own label` (rule `{"match":["want","@thing"],"say":"$1 the $2"}`, a custom word `Ali` in the food folder tapped after `want`: line is `want the Ali`).
   - `board_home_test.dart`: add the `settingsStoreProvider` override to its pump helper. No new test.
 
 - [ ] **Step 2: Run to see them fail.** `flutter test --concurrency=1 test/features/sentence_bar_test.dart test/features/core_board_screen_test.dart test/features/board_home_test.dart test/services/speech_service_test.dart`. Expected: compile errors for `line`, `text`, `fillRulesSourceProvider`.
