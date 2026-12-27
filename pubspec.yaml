@@ -80,6 +80,7 @@ flutter:
   assets:
     - assets/board/
     - assets/symbols/
+    - assets/fill/
     - assets/legal/
     - assets/voice/en/
     - assets/voice/ur/
