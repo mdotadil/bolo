@@ -31,7 +31,8 @@ Future<void> main() async {
   if (appChannel == AppChannel.store) {
     // STORE CHANNEL ONLY. appChannel is a compile-time const, so this whole
     // block is dead code in the sideload family build (tree-shaken): the
-    // family build never initializes Firebase and stays fully offline.
+    // family build never initializes Firebase and stays offline, except a
+    // parent-started AI model download.
     await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform);
     await FirebaseCrashlytics.instance

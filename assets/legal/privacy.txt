@@ -1,18 +1,18 @@
 # Bolo Privacy
 
-Last updated: July 29, 2026
+Last updated: December 28, 2026
 
 Bolo is a talking picture board for kids who don't speak yet, or who only speak a few words. This page explains, in plain words, what the app does with information on your phone.
 
 # The app works offline
 
-The picture board, the voice, the pictures you add, the recordings you make, and how many times each card gets tapped all stay on this one phone. None of it is ever uploaded anywhere.
+The picture board, the voice, the pictures you add, the recordings you make, and how many times each card gets tapped all stay on this one phone. None of it is ever uploaded anywhere. If a parent turns on AI sentences, those are made on this phone too.
 
 # How Bolo uses the internet
 
-If you installed the family build directly, the only time Bolo connects to the internet is right now, while a parent has this page open, to fetch the newest copy of this privacy text. That way we can fix or update it without making you download a new app.
+If you installed the family build directly, Bolo connects to the internet for two things only. The first is right now, while a parent has this page open, to fetch the newest copy of this privacy text. That way we can fix or update it without making you download a new app. The second is to download the AI model once, from huggingface.co, if a parent turns on AI sentences in Parent mode. That site sees the phone's internet address, like any website does. Nothing about your child is sent.
 
-If you got Bolo from Google Play, this page still works the same way, but that build also uses the internet for two more things: crash reports and the parent-mode events listed below, unless a parent turns "Share anonymous diagnostics" off, and purchases, which go through the store.
+If you got Bolo from Google Play, both of those work the same way, but that build also uses the internet for two more things: crash reports and the parent-mode events listed below, unless a parent turns "Share anonymous diagnostics" off, and purchases, which go through the store.
 
 If there is no internet, or the fetch for this page fails, you still see a policy: a copy saved from last time, or the copy that came built into the app. This page never shows an error.
 
@@ -27,7 +27,7 @@ That is the whole list. Your child's taps, words, photos, and recordings never g
 
 # If you installed the family build directly
 
-This build never sends crash reports and never sends any usage information at all. Nothing leaves the phone, except the one privacy-page fetch above.
+This build never sends crash reports and never sends any usage information at all. It only uses the internet for the privacy-page fetch and the AI model download above.
 
 # No accounts, no ads
 

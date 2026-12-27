@@ -48,7 +48,18 @@ class _AboutPageState extends ConsumerState<AboutPage> {
           }
           return SingleChildScrollView(
             padding: const EdgeInsetsDirectional.all(16),
-            child: _PolicyBody(text: snapshot.data!),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _PolicyBody(text: snapshot.data!),
+                const SizedBox(height: 12),
+                // Licence credit: kept outside the fetched document.
+                const Text(
+                    'AI sentences use the Qwen3 0.6B model by Alibaba Cloud, '
+                    'under the Apache License 2.0.',
+                    style: TextStyle(color: BoloTheme.text)),
+              ],
+            ),
           );
         },
       ),

@@ -1,7 +1,8 @@
 /// Build-time distribution channel.
 ///
 /// sideload (default): the family build. Firebase is NEVER initialized, no
-/// IAP is ever constructed, every feature is unlocked, fully offline.
+/// IAP is ever constructed, every feature is unlocked, offline, except a
+/// parent-started AI model download.
 /// store: the Play build. Firebase bootstrap + diagnostics toggle +
 /// supporter unlock.
 enum AppChannel { sideload, store }

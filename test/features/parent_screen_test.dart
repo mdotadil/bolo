@@ -386,7 +386,10 @@ void main() {
         await open(tester);
         await tapAi(tester);
         expect(find.text('Download the AI model?'), findsOneWidget);
-        expect(find.text('About 600 MB. Wi-Fi recommended.'), findsOneWidget);
+        expect(
+            find.text('About 600 MB to download. It uses about 1.2 GB of '
+                'space. Wi-Fi recommended.'),
+            findsOneWidget);
         expect(model.installs, 0);
       });
 

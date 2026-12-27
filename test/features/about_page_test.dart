@@ -66,4 +66,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Loading…'), findsNothing);
   });
+
+  testWidgets('credits the AI model, whatever the document says',
+      (tester) async {
+    final service = PolicyService(tmp,
+        fetcher: (uri, timeout) async => _sampleDoc);
+
+    await tester.pumpWidget(MaterialApp(
+      home: AboutPage(policyService: service),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Qwen3'), findsOneWidget);
+  });
 }

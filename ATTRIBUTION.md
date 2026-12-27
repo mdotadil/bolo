@@ -22,3 +22,15 @@ pictures, reusing symbols from this set), under the same CC-BY-SA notice above
 app-internal ids and not modified apart from inlining their CSS styles into
 presentation attributes (tool/inline_svg_styles.py), which does not change how
 they look.
+
+## AI sentence model
+
+AI sentences use **Qwen3 0.6B** by Alibaba Cloud, licensed under the Apache
+License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). The file is
+`Qwen3-0.6B.litertlm`, used unmodified.
+
+Source repository: https://huggingface.co/litert-community/Qwen3-0.6B
+(commit `8d42ab5f1db14cad987fac57aeb17d070f9e180d`).
+
+The file is not shipped inside the app. It is downloaded once from Hugging Face
+when a parent turns on AI sentences.

@@ -700,7 +700,8 @@ class _AiDownloadDialogState extends State<_AiDownloadDialog> {
       child: AlertDialog(
         title: const Text('Download the AI model?'),
         content: percent == null
-            ? const Text('About 600 MB. Wi-Fi recommended.')
+            ? const Text('About 600 MB to download. It uses about '
+                '1.2 GB of space. Wi-Fi recommended.')
             : LinearProgressIndicator(
                 key: const ValueKey('ai-download-progress'),
                 value: percent / 100,
