@@ -49,6 +49,44 @@ void main() {
     expect((await store.load()).sentenceFill, SentenceFill.off);
   });
 
+  test('aiLoading and aiFellBack round-trip', () async {
+    final store = SettingsStore(tmp);
+    await store.save(const Settings(aiLoading: true, aiFellBack: true));
+    final s = await store.load();
+    expect(s.aiLoading, isTrue);
+    expect(s.aiFellBack, isTrue);
+  });
+
+  test('recoverFromAiCrash goes back to rules with a note', () {
+    final s = recoverFromAiCrash(const Settings(
+      telemetryEnabled: false,
+      supporterUnlocked: true,
+      sentenceFill: SentenceFill.ai,
+      aiLoading: true,
+    ));
+    expect(s.sentenceFill, SentenceFill.rules);
+    expect(s.aiLoading, isFalse);
+    expect(s.aiFellBack, isTrue);
+    expect(s.telemetryEnabled, isFalse);
+    expect(s.supporterUnlocked, isTrue);
+  });
+
+  test('recoverFromAiCrash leaves a clean start alone', () {
+    const s = Settings(sentenceFill: SentenceFill.ai);
+    expect(recoverFromAiCrash(s), same(s));
+  });
+
+  test('clearAiFellBack removes the note', () async {
+    final store = SettingsStore(tmp);
+    await store.save(const Settings(aiFellBack: true));
+    final container = ProviderContainer(
+        overrides: [settingsStoreProvider.overrideWithValue(store)]);
+    addTearDown(container.dispose);
+    await container.read(settingsProvider.future);
+    await container.read(settingsProvider.notifier).clearAiFellBack();
+    expect(store.current!.aiFellBack, isFalse);
+  });
+
   test('corrupt settings.json is set aside and defaults returned', () async {
     File('${tmp.path}/settings.json').writeAsStringSync('{not json');
     final s = await SettingsStore(tmp).load();

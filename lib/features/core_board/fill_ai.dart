@@ -1,0 +1,206 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../services/settings_store.dart';
+import '../board/board_providers.dart';
+import 'fill_providers.dart';
+import 'sentence.dart';
+
+abstract class FillModel {
+  Future<bool> isInstalled();
+
+  /// Downloads the model. onProgress gets 0 to 100. Throws when it fails or is
+  /// cancelled.
+  Future<void> install(void Function(int percent) onProgress);
+  Future<void> remove();
+
+  /// One answer. Loads the model on first use. Throws on any failure.
+  Future<String> answer({
+    required String system,
+    required List<(String words, String sentence)> shots,
+    required String words,
+  });
+}
+
+/// Read only when a request runs: the model must not be made at app start.
+final fillModelProvider = Provider<FillModel>(
+  (ref) => throw UnimplementedError('override in main'),
+);
+
+// fr and es examples are untested; the rest are as tested (spec appendix).
+const _prompts = {
+  'en': (
+    'English',
+    [
+      ('I want drink juice', 'I want to drink juice.'),
+      ('you happy', 'You are happy.'),
+      ('where ball', 'Where is the ball?'),
+    ],
+  ),
+  'ur': (
+    'Urdu',
+    [
+      ('میں چاہیے پانی', 'مجھے پانی چاہیے۔'),
+      ('آپ خوش', 'آپ خوش ہیں۔'),
+      ('کہاں گیند', 'گیند کہاں ہے؟'),
+    ],
+  ),
+  'ar': (
+    'Arabic',
+    [
+      ('أنا أريد شرب عصير', 'أنا أريد أن أشرب عصيرًا.'),
+      ('أنت سعيد', 'أنت سعيد.'),
+      ('أين كرة', 'أين الكرة؟'),
+    ],
+  ),
+  'fr': (
+    'French',
+    [
+      ('moi je veux boire jus', 'Je veux boire du jus.'),
+      ('toi content', 'Tu es content.'),
+      ('où ballon', 'Où est le ballon ?'),
+    ],
+  ),
+  'es': (
+    'Spanish',
+    [
+      ('yo quiero beber jugo', 'Yo quiero beber jugo.'),
+      ('tú feliz', 'Tú estás feliz.'),
+      ('dónde pelota', '¿Dónde está la pelota?'),
+    ],
+  ),
+};
+
+/// Throws for a language with no examples.
+({String system, List<(String, String)> shots}) fillPrompt(String language) {
+  final (name, shots) = _prompts[language]!;
+  return (
+    system:
+        'A child taps picture-board words. Turn the words into one short, '
+        "natural sentence in $name. Keep every word's meaning. Add only small "
+        'grammar words. Do not add new ideas. Reply with the sentence only.',
+    shots: shots,
+  );
+}
+
+/// First line, trimmed. null when empty or longer than 2 * tiles + 6 words.
+String? guardAnswer(String raw, int tiles) {
+  final line = raw.trim().split('\n').first.trim();
+  if (line.isEmpty) return null;
+  return line.split(RegExp(r'\s+')).length > 2 * tiles + 6 ? null : line;
+}
+
+class AiFillRequest {
+  AiFillRequest({
+    required this.key,
+    required this.language,
+    required this.words,
+    required this.tiles,
+  });
+  final String key;
+  final String language;
+  final String words;
+  final int tiles;
+
+  @override
+  bool operator ==(Object other) => other is AiFillRequest && other.key == key;
+  @override
+  int get hashCode => key.hashCode;
+}
+
+/// null: the setting is not AI, or the bar is empty.
+final aiFillRequestProvider = Provider<AiFillRequest?>((ref) {
+  final setting = ref.watch(
+    settingsProvider.select((s) => s.valueOrNull?.sentenceFill),
+  );
+  if (setting != SentenceFill.ai) return null;
+  final cards = ref.watch(sentenceProvider);
+  final board = ref.watch(boardNotifierProvider).valueOrNull;
+  if (board == null || cards.isEmpty) return null;
+  final language = board.activeLanguage;
+  return AiFillRequest(
+    key:
+        '$language|${board.childGender?.name}|${cards.map((c) => c.id).join(',')}',
+    language: language,
+    words: plainSentence(cards, language),
+    tiles: cards.length,
+  );
+});
+
+class AiFill {
+  const AiFill(this.key, this.text);
+  final String key;
+  final String text;
+}
+
+const aiFillPause = Duration(milliseconds: 400);
+
+final aiFillProvider = NotifierProvider<AiFillNotifier, AiFill?>(
+  AiFillNotifier.new,
+);
+
+class AiFillNotifier extends Notifier<AiFill?> {
+  Timer? _pause;
+  AiFillRequest? _waiting;
+  bool _running = false;
+  bool _loaded = false;
+
+  @override
+  AiFill? build() {
+    ref.onDispose(() => _pause?.cancel());
+    ref.listen(aiFillRequestProvider, (_, next) {
+      if (next == null) state = null;
+      _schedule(next);
+    });
+    _schedule(ref.read(aiFillRequestProvider));
+    return null;
+  }
+
+  void _schedule(AiFillRequest? request) {
+    _pause?.cancel();
+    _waiting = null;
+    if (request == null) return;
+    _pause = Timer(aiFillPause, () {
+      _waiting = request;
+      _drain();
+    });
+  }
+
+  /// One answer at a time; only the newest waiting request runs next.
+  Future<void> _drain() async {
+    if (_running) return;
+    _running = true;
+    while (_waiting != null) {
+      final request = _waiting!;
+      _waiting = null;
+      await _answer(request);
+    }
+    _running = false;
+  }
+
+  Future<void> _answer(AiFillRequest request) async {
+    final settings = ref.read(settingsProvider.notifier);
+    // Marked until one call succeeds: a load that kills the app leaves it set.
+    final loading = !_loaded;
+    try {
+      final model = ref.read(fillModelProvider);
+      final prompt = fillPrompt(request.language);
+      if (loading) await settings.setAiLoading(true);
+      final raw = await model.answer(
+        system: prompt.system,
+        shots: prompt.shots,
+        words: request.words,
+      );
+      _loaded = true;
+      final text = guardAnswer(raw, request.tiles);
+      if (text != null && ref.read(aiFillRequestProvider)?.key == request.key) {
+        state = AiFill(request.key, text);
+      }
+    } catch (_) {
+      // The line stays the plain words.
+    } finally {
+      if (loading) await settings.setAiLoading(false);
+    }
+  }
+}

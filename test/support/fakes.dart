@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:bolo/features/core_board/fill_ai.dart';
 import 'package:bolo/services/audio_recorder.dart';
 import 'package:bolo/services/recording_player.dart';
 import 'package:bolo/services/speech_service.dart';
@@ -73,5 +76,40 @@ class FakeRecorder implements Recorder {
     final path = calls.last.substring('start:'.length);
     calls.add('stop');
     return path;
+  }
+}
+
+/// Each answer stays pending until the test completes it.
+class FakeFillModel implements FillModel {
+  final calls = <({String system, String words})>[];
+  final _answers = <Completer<String>>[];
+  bool fail = false;
+  bool installFails = false;
+  bool installed = true;
+
+  void complete(int call, String text) => _answers[call].complete(text);
+
+  @override
+  Future<bool> isInstalled() async => installed;
+  @override
+  Future<void> install(void Function(int percent) onProgress) async {
+    if (installFails) throw Exception('install failed');
+    onProgress(100);
+    installed = true;
+  }
+
+  @override
+  Future<void> remove() async => installed = false;
+  @override
+  Future<String> answer({
+    required String system,
+    required List<(String, String)> shots,
+    required String words,
+  }) {
+    calls.add((system: system, words: words));
+    final answer = Completer<String>();
+    _answers.add(answer);
+    if (fail) return Future.error(Exception('model failed'));
+    return answer.future;
   }
 }

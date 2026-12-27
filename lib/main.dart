@@ -22,7 +22,9 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final docsDir = await getApplicationDocumentsDirectory();
   final settingsStore = SettingsStore(docsDir);
-  final settings = await settingsStore.load();
+  final loaded = await settingsStore.load();
+  final settings = recoverFromAiCrash(loaded);
+  if (!identical(settings, loaded)) await settingsStore.save(settings);
 
   if (appChannel == AppChannel.store) {
     // STORE CHANNEL ONLY. appChannel is a compile-time const, so this whole

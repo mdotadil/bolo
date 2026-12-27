@@ -10,6 +10,7 @@ import 'package:bolo/features/board/card_tile.dart';
 import 'package:bolo/features/board/empty_slot.dart';
 import 'package:bolo/features/core_board/core_board_screen.dart';
 import 'package:bolo/features/core_board/core_vocab_provider.dart';
+import 'package:bolo/features/core_board/fill_ai.dart';
 import 'package:bolo/features/core_board/fill_providers.dart';
 import 'package:bolo/features/core_board/sentence.dart';
 import 'package:bolo/services/board_store.dart';
@@ -65,6 +66,16 @@ const _rules = r'''
 Finder _tile(String label) =>
     find.ancestor(of: find.text(label), matching: find.byType(CardTile));
 
+/// AI picked, held in memory: a real write never completes under fake time.
+class _AiSettings extends SettingsStore {
+  _AiSettings(super.dir);
+  Settings _settings = const Settings(sentenceFill: SentenceFill.ai);
+  @override
+  Settings get current => _settings;
+  @override
+  Future<void> save(Settings settings) async => _settings = settings;
+}
+
 void main() {
   late Directory tmp;
   late FakeTts tts;
@@ -88,6 +99,7 @@ void main() {
     Size size = const Size(800, 360),
     Future<String?> Function(String language)? rules,
     SettingsStore? settings,
+    FakeFillModel? model,
     bool settle = true,
   }) async {
     t.view.physicalSize = size;
@@ -120,6 +132,7 @@ void main() {
           ),
           coreVocabSourceProvider.overrideWithValue(() async => vocab),
           clockProvider.overrideWithValue(() => now),
+          fillModelProvider.overrideWithValue(model ?? FakeFillModel()),
         ],
         child: const MaterialApp(home: CoreBoardScreen()),
       ),
@@ -451,6 +464,17 @@ void main() {
       await tapWords(t);
       await speak(t);
       expect(tts.calls, contains('speak:I want to go'));
+    });
+
+    testWidgets('AI on, answer pending: Speak says the plain words', (t) async {
+      final model = FakeFillModel();
+      await pump(t, settings: _AiSettings(tmp), model: model);
+      await tapWords(t);
+      await t.pump(aiFillPause);
+      await t.pump();
+      expect(model.calls, hasLength(1));
+      await speak(t);
+      expect(tts.calls, contains('speak:I want go'));
     });
 
     testWidgets('Off: no line and plain speech', (t) async {

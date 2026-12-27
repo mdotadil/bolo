@@ -8,6 +8,7 @@ import '../../models/core_vocab.dart';
 import '../../services/settings_store.dart';
 import '../board/board_providers.dart';
 import 'core_vocab_provider.dart';
+import 'fill_ai.dart';
 import 'fill_rules.dart';
 import 'sentence.dart';
 
@@ -75,6 +76,13 @@ final fillLineProvider = Provider<String?>((ref) {
   final cards = ref.watch(sentenceProvider);
   final board = ref.watch(boardNotifierProvider).valueOrNull;
   final language = board?.activeLanguage ?? 'en';
+  if (setting == SentenceFill.ai) {
+    final request = ref.watch(aiFillRequestProvider);
+    final answer = ref.watch(aiFillProvider);
+    return answer != null && answer.key == request?.key
+        ? answer.text
+        : plainSentence(cards, language);
+  }
   final vocab = ref.watch(coreVocabProvider).valueOrNull;
   final rules = ref.watch(fillRulesProvider(language)).valueOrNull;
   if (board == null || vocab == null || rules == null) {

@@ -16,22 +16,30 @@ class Settings {
   final bool telemetryEnabled; // store channel: diagnostics consent
   final bool supporterUnlocked; // store channel: one-time IAP entitlement
   final SentenceFill sentenceFill;
+  final bool aiLoading; // set while the model loads; still set = it killed us
+  final bool aiFellBack; // note for the parent after that
 
   const Settings({
     this.telemetryEnabled = true,
     this.supporterUnlocked = false,
     this.sentenceFill = SentenceFill.rules,
+    this.aiLoading = false,
+    this.aiFellBack = false,
   });
 
   Settings copyWith({
     bool? telemetryEnabled,
     bool? supporterUnlocked,
     SentenceFill? sentenceFill,
+    bool? aiLoading,
+    bool? aiFellBack,
   }) =>
       Settings(
         telemetryEnabled: telemetryEnabled ?? this.telemetryEnabled,
         supporterUnlocked: supporterUnlocked ?? this.supporterUnlocked,
         sentenceFill: sentenceFill ?? this.sentenceFill,
+        aiLoading: aiLoading ?? this.aiLoading,
+        aiFellBack: aiFellBack ?? this.aiFellBack,
       );
 
   factory Settings.fromJson(Map<String, dynamic> json) => Settings(
@@ -39,14 +47,28 @@ class Settings {
         supporterUnlocked: json['supporterUnlocked'] as bool? ?? false,
         sentenceFill: SentenceFill.values.asNameMap()[json['sentenceFill']] ??
             SentenceFill.rules,
+        aiLoading: json['aiLoading'] as bool? ?? false,
+        aiFellBack: json['aiFellBack'] as bool? ?? false,
       );
 
   Map<String, dynamic> toJson() => {
         'telemetryEnabled': telemetryEnabled,
         'supporterUnlocked': supporterUnlocked,
         'sentenceFill': sentenceFill.name,
+        'aiLoading': aiLoading,
+        'aiFellBack': aiFellBack,
       };
 }
+
+/// aiLoading true means the last model load killed the app: back to rules,
+/// with a note.
+Settings recoverFromAiCrash(Settings s) => s.aiLoading
+    ? s.copyWith(
+        sentenceFill: SentenceFill.rules,
+        aiLoading: false,
+        aiFellBack: true,
+      )
+    : s;
 
 /// settings.json store with BoardStore's exact durability pattern:
 /// tmp+rename atomic writes; corrupt file set aside as .corrupt + defaults.
@@ -116,4 +138,9 @@ class SettingsNotifier extends AsyncNotifier<Settings> {
 
   Future<void> setSentenceFill(SentenceFill value) =>
       _update(_settings.copyWith(sentenceFill: value));
+
+  Future<void> setAiLoading(bool v) => _update(_settings.copyWith(aiLoading: v));
+
+  Future<void> clearAiFellBack() =>
+      _update(_settings.copyWith(aiFellBack: false));
 }
