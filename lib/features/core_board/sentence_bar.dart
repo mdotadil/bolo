@@ -71,10 +71,15 @@ class SentenceBar extends StatelessWidget {
               height: lineHeight,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: Text(line!,
-                    maxLines: 1,
-                    style:
-                        const TextStyle(fontSize: 15, color: BoloTheme.text)),
+                // large system text shrinks to the box instead of clipping
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(line!,
+                      maxLines: 1,
+                      style: const TextStyle(
+                          fontSize: 15, color: BoloTheme.text)),
+                ),
               ),
             ),
         ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -152,6 +153,22 @@ void main() {
       await t.pumpWidget(lineBar(List.filled(20, 'something').join(' ')));
       expect(t.takeException(), isNull);
       expect(barHeight(t), 108);
+    });
+
+    testWidgets('large system text is scaled to fit the line', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpWidget(lineBar('I want to go'));
+      expect(t.takeException(), isNull);
+      expect(barHeight(t), 108);
+      final text = find.text('I want to go');
+      final paragraph = t.renderObject<RenderParagraph>(text);
+      // laid out at its full height, not cut to the box
+      expect(paragraph.size.height,
+          paragraph.getMaxIntrinsicHeight(double.infinity));
+      expect(t.getRect(text).top, greaterThanOrEqualTo(t.getRect(lineBox).top));
+      expect(t.getRect(text).bottom,
+          lessThanOrEqualTo(t.getRect(lineBox).bottom));
     });
   });
 }

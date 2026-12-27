@@ -87,6 +87,8 @@ void main() {
     String vocab = _vocab,
     Size size = const Size(800, 360),
     Future<String?> Function(String language)? rules,
+    SettingsStore? settings,
+    bool settle = true,
   }) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
@@ -102,7 +104,9 @@ void main() {
           ttsProvider.overrideWithValue(tts),
           recordingPlayerProvider.overrideWithValue(player),
           docsDirProvider.overrideWithValue(tmp),
-          settingsStoreProvider.overrideWithValue(SettingsStore(tmp)),
+          settingsStoreProvider.overrideWithValue(
+            settings ?? SettingsStore(tmp),
+          ),
           fillRulesSourceProvider.overrideWithValue(
             rules ?? (_) async => _rules,
           ),
@@ -120,7 +124,7 @@ void main() {
         child: const MaterialApp(home: CoreBoardScreen()),
       ),
     );
-    await t.pumpAndSettle();
+    if (settle) await t.pumpAndSettle();
   }
 
   List<String> sentence(WidgetTester t) => [
@@ -452,15 +456,14 @@ void main() {
     testWidgets('Off: no line and plain speech', (t) async {
       File('${tmp.path}/settings.json')
           .writeAsStringSync('{"sentenceFill":"off"}');
-      await pump(t);
-      // the settings file is read with real I/O, one real-time turn per step
-      for (var i = 0; i < 20 && lineBox.evaluate().isNotEmpty; i++) {
-        await t.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
+      final store = SettingsStore(tmp);
+      await t.runAsync(store.load); // as main() does before runApp
+      await pump(t, settings: store, settle: false);
+      for (var i = 0; i < 10; i++) {
+        expect(lineBox, findsNothing, reason: 'pump $i');
         await t.pump();
       }
-      expect(lineBox, findsNothing);
+      expect(find.byType(CardTile), findsWidgets);
       await tapWords(t);
       await speak(t);
       expect(tts.calls, contains('speak:I want go'));

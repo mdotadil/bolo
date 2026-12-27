@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,10 +56,14 @@ class SettingsStore {
 
   File get _file => File('${_dir.path}/settings.json');
 
+  /// Last loaded or saved settings; null before the first of either.
+  Settings? get current => _current;
+  Settings? _current;
+
   Future<Settings> load() async {
     if (_file.existsSync()) {
       try {
-        return Settings.fromJson(
+        return _current = Settings.fromJson(
             jsonDecode(await _file.readAsString()) as Map<String, dynamic>);
       } catch (_) {
         // Keep the broken file for diagnosis, fall back to defaults.
@@ -67,10 +72,11 @@ class SettingsStore {
         } catch (_) {}
       }
     }
-    return const Settings();
+    return _current = const Settings();
   }
 
   Future<void> save(Settings settings) async {
+    _current = settings;
     try {
       final tmp = File('${_file.path}.tmp');
       await tmp.writeAsString(jsonEncode(settings.toJson()), flush: true);
@@ -89,7 +95,11 @@ final settingsProvider =
 
 class SettingsNotifier extends AsyncNotifier<Settings> {
   @override
-  Future<Settings> build() => ref.read(settingsStoreProvider).load();
+  FutureOr<Settings> build() {
+    // main() has already loaded them: no loading frame on the child's board.
+    final store = ref.read(settingsStoreProvider);
+    return store.current ?? store.load();
+  }
 
   Settings get _settings => state.value ?? const Settings();
 
