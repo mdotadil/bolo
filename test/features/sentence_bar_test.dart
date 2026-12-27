@@ -99,4 +99,59 @@ void main() {
     expect(find.text('eat'), findsOneWidget);
     expect(find.text('mum'), findsOneWidget);
   });
+
+  group('sentence line', () {
+    Widget lineBar(String? line, {int tiles = 5}) => MaterialApp(
+          home: Scaffold(
+            body: Column(children: [
+              SentenceBar(
+                words: [for (var i = 0; i < tiles; i++) c('$i', 'w$i')],
+                language: 'en',
+                line: line,
+                onSpeak: () {},
+                onDeleteLast: () {},
+                onClear: () {},
+                trailing: const SizedBox(),
+              ),
+            ]),
+          ),
+        );
+
+    double barHeight(WidgetTester t) =>
+        t.getSize(find.byType(SentenceBar)).height;
+    final lineBox = find.byKey(const ValueKey('sentence-line'));
+
+    testWidgets("line null: bar is today's height", (t) async {
+      await t.pumpWidget(lineBar(null));
+      expect(barHeight(t), 84);
+      expect(lineBox, findsNothing);
+    });
+
+    testWidgets('line set: bar is 24 taller with no tiles and with five tiles',
+        (t) async {
+      await t.pumpWidget(lineBar('I want to go', tiles: 0));
+      expect(barHeight(t), 108);
+      await t.pumpWidget(lineBar('I want to go'));
+      expect(barHeight(t), 108);
+    });
+
+    testWidgets('line text shows', (t) async {
+      await t.pumpWidget(lineBar('I want to go'));
+      expect(
+          find.descendant(of: lineBox, matching: find.text('I want to go')),
+          findsOneWidget);
+    });
+
+    testWidgets('empty line still keeps its height', (t) async {
+      await t.pumpWidget(lineBar('', tiles: 0));
+      expect(t.getSize(lineBox).height, SentenceBar.lineHeight);
+      expect(barHeight(t), 108);
+    });
+
+    testWidgets('a 20-word line does not overflow', (t) async {
+      await t.pumpWidget(lineBar(List.filled(20, 'something').join(' ')));
+      expect(t.takeException(), isNull);
+      expect(barHeight(t), 108);
+    });
+  });
 }

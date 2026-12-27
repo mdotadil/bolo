@@ -143,17 +143,19 @@ class SpeechService {
           {required String language, bool female = false}) =>
       _speakCard(card, language, female: female, wait: false);
 
-  /// A sentence: one utterance when the phone has a voice for [language],
-  /// otherwise the words' recordings/clips/TTS played one after another.
+  /// A sentence: one utterance ([text] if given) when the phone has a voice
+  /// for [language], otherwise the words' recordings/clips/TTS played one after
+  /// another.
   Future<void> speakSentence(List<SymbolCard> cards,
-      {required String language, bool female = false}) async {
+      {required String language, bool female = false, String? text}) async {
     try {
-      await _speakSentence(cards, language, female);
+      await _speakSentence(cards, language, female, text);
     } catch (_) {} // calm silence, never an error
   }
 
   Future<void> _speakSentence(
-      List<SymbolCard> cards, String language, bool female) async {
+      List<SymbolCard> cards, String language, bool female,
+      String? text) async {
     if (cards.isEmpty) return;
     var voice = false;
     try {
@@ -163,7 +165,7 @@ class SpeechService {
       final words = [
         for (final c in cards) c.labels[language] ?? c.labels['en'] ?? ''
       ].where((w) => w.isNotEmpty);
-      await speakText(words.join(' '), language: language);
+      await speakText(text ?? words.join(' '), language: language);
       return;
     }
     await stopAll();

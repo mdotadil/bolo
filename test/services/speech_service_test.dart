@@ -187,6 +187,21 @@ void main() {
       expect(tts.calls.where((c) => c.startsWith('speak')), hasLength(1));
     });
 
+    test('text is spoken as one utterance', () async {
+      await speech.speakSentence([i, want, go],
+          language: 'en', text: 'I want to go');
+      expect(tts.calls, contains('speak:I want to go'));
+      expect(tts.calls.where((c) => c.startsWith('speak')), hasLength(1));
+    });
+
+    test('no voice: text is ignored and words play one by one', () async {
+      tts.unavailable.add('ur-PK');
+      await speech.speakSentence([i, want], language: 'ur', text: 'whole line');
+      expect(tts.calls.where((c) => c.startsWith('speak')),
+          ['speakWait:میں', 'speakWait:want']);
+      expect(delays, [const Duration(milliseconds: 300)]);
+    });
+
     test('voice missing: words one after another with a gap', () async {
       tts.unavailable.add('ur-PK');
       Directory('${tmp.path}/recordings').createSync();

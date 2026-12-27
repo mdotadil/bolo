@@ -11,6 +11,7 @@ import '../board/empty_slot.dart';
 import '../parent/hold_to_open.dart';
 import '../parent/parent_screen.dart';
 import 'core_vocab_provider.dart';
+import 'fill_providers.dart';
 import 'sentence.dart';
 import 'sentence_bar.dart';
 
@@ -73,6 +74,7 @@ class _CoreBoardScreenState extends ConsumerState<CoreBoardScreen> {
     final board = ref.watch(boardNotifierProvider).valueOrNull;
     final vocab = ref.watch(coreVocabProvider).valueOrNull;
     final sentence = ref.watch(sentenceProvider);
+    final line = ref.watch(fillLineProvider);
     // Child-facing screen: loading/error states are calm empty screens.
     if (board == null || vocab == null) {
       return const Scaffold(body: SizedBox.expand());
@@ -93,12 +95,18 @@ class _CoreBoardScreenState extends ConsumerState<CoreBoardScreen> {
                 language: lang,
                 onSpeak: () => ref
                     .read(speechServiceProvider)
-                    .speakSentence(sentence, language: lang, female: female),
+                    .speakSentence(
+                      sentence,
+                      language: lang,
+                      female: female,
+                      text: line,
+                    ),
                 onDeleteLast: () =>
                     ref.read(sentenceProvider.notifier).deleteLast(),
                 onClear: () => ref.read(sentenceProvider.notifier).clear(),
                 trailing: _gate(context),
                 height: _compact ? 64 : 84,
+                line: line,
               ),
               Expanded(
                 child: _gridView(layout, _cells(vocab, layout, grid, board)),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -9,9 +10,11 @@ import 'package:bolo/features/board/card_tile.dart';
 import 'package:bolo/features/board/empty_slot.dart';
 import 'package:bolo/features/core_board/core_board_screen.dart';
 import 'package:bolo/features/core_board/core_vocab_provider.dart';
+import 'package:bolo/features/core_board/fill_providers.dart';
 import 'package:bolo/features/core_board/sentence.dart';
 import 'package:bolo/services/board_store.dart';
 import 'package:bolo/services/recording_player.dart';
+import 'package:bolo/services/settings_store.dart';
 import 'package:bolo/services/speech_service.dart';
 import '../support/fakes.dart';
 
@@ -53,6 +56,12 @@ String _board({
   'categories': [],
 });
 
+const _rules = r'''
+{"rules": [
+  {"match": ["i", "want", "@action"], "say": "I want to $3"},
+  {"match": ["want", "@thing"], "say": "$1 the $2"}]}
+''';
+
 Finder _tile(String label) =>
     find.ancestor(of: find.text(label), matching: find.byType(CardTile));
 
@@ -77,6 +86,7 @@ void main() {
     String? board,
     String vocab = _vocab,
     Size size = const Size(800, 360),
+    Future<String?> Function(String language)? rules,
   }) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
@@ -92,6 +102,10 @@ void main() {
           ttsProvider.overrideWithValue(tts),
           recordingPlayerProvider.overrideWithValue(player),
           docsDirProvider.overrideWithValue(tmp),
+          settingsStoreProvider.overrideWithValue(SettingsStore(tmp)),
+          fillRulesSourceProvider.overrideWithValue(
+            rules ?? (_) async => _rules,
+          ),
           speechServiceProvider.overrideWithValue(
             SpeechService(
               tts,
@@ -393,5 +407,113 @@ void main() {
     await t.pumpAndSettle();
     expect(cellCount(), 32); // still the 8x4 phone grid, not 10x6
     expect(find.text('I'), findsOneWidget);
+  });
+
+  group('sentence line', () {
+    final lineBox = find.byKey(const ValueKey('sentence-line'));
+    String line(WidgetTester t) => t
+        .widget<Text>(
+          find.descendant(of: lineBox, matching: find.byType(Text)),
+        )
+        .data!;
+
+    Future<void> tapWords(WidgetTester t) async {
+      for (final w in ['I', 'want', 'go']) {
+        await t.tap(_tile(w));
+        await t.pumpAndSettle();
+      }
+    }
+
+    Future<void> speak(WidgetTester t) async {
+      await t.tap(find.byIcon(Icons.play_arrow_rounded));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('line follows the tiles', (t) async {
+      await pump(t);
+      expect(line(t), '');
+      await tapWords(t);
+      expect(line(t), 'I want to go');
+      await t.tap(find.byIcon(Icons.backspace_outlined));
+      await t.pumpAndSettle();
+      expect(line(t), 'I want');
+      await t.tap(find.byIcon(Icons.close_rounded));
+      await t.pumpAndSettle();
+      expect(line(t), '');
+    });
+
+    testWidgets('Speak says the line', (t) async {
+      await pump(t);
+      await tapWords(t);
+      await speak(t);
+      expect(tts.calls, contains('speak:I want to go'));
+    });
+
+    testWidgets('Off: no line and plain speech', (t) async {
+      File('${tmp.path}/settings.json')
+          .writeAsStringSync('{"sentenceFill":"off"}');
+      await pump(t);
+      // the settings file is read with real I/O, one real-time turn per step
+      for (var i = 0; i < 20 && lineBox.evaluate().isNotEmpty; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await t.pump();
+      }
+      expect(lineBox, findsNothing);
+      await tapWords(t);
+      await speak(t);
+      expect(tts.calls, contains('speak:I want go'));
+    });
+
+    testWidgets('broken rule file: plain words', (t) async {
+      await pump(t, rules: (_) async => '{not json');
+      await tapWords(t);
+      expect(line(t), 'I want go');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('no rule file: plain words', (t) async {
+      await pump(t, rules: (_) async => null);
+      await tapWords(t);
+      expect(line(t), 'I want go');
+    });
+
+    testWidgets('language change rebuilds the line', (t) async {
+      await pump(t, rules: (lang) async => lang == 'en' ? _rules : null);
+      await tapWords(t);
+      expect(line(t), 'I want to go');
+      // not awaited: the board save is real I/O and never completes here
+      unawaited(
+        ProviderScope.containerOf(t.element(find.byType(CoreBoardScreen)))
+            .read(boardNotifierProvider.notifier)
+            .setActiveLanguage('ur'),
+      );
+      await t.pumpAndSettle();
+      expect(line(t), 'I want جاتا');
+    });
+
+    testWidgets("photo word matches its folder's type and uses its own label", (
+      t,
+    ) async {
+      await pump(
+        t,
+        board: _board(
+          custom: [
+            {
+              'id': 'ali',
+              'folderId': 'food',
+              'labels': {'en': 'Ali'},
+              'photoPath': '${tmp.path}/none.jpg',
+            },
+          ],
+        ),
+      );
+      await tapText(t, 'want');
+      await tapText(t, 'food');
+      now = now.add(const Duration(milliseconds: 301));
+      await tapText(t, 'Ali');
+      expect(line(t), 'want the Ali');
+    });
   });
 }

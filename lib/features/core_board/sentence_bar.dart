@@ -16,6 +16,7 @@ class SentenceBar extends StatelessWidget {
     required this.onClear,
     required this.trailing,
     this.height = 84,
+    this.line,
   });
 
   final List<SymbolCard> words;
@@ -28,31 +29,56 @@ class SentenceBar extends StatelessWidget {
   /// 64 on a phone core board, 84 elsewhere; chip pictures scale with it.
   final double height;
 
+  /// The whole sentence, under the tiles. null: no line, the bar is [height].
+  final String? line;
+
+  static const double lineHeight = 24;
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: height,
+      height: height + (line == null ? 0 : lineHeight),
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 4),
       decoration: const BoxDecoration(
         color: BoloTheme.card,
         border: Border(bottom: BorderSide(color: BoloTheme.cardBorder, width: 2)),
       ),
-      child: Row(children: [
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onSpeak,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [for (final w in words) _chip(w)],
-            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Row(children: [
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onSpeak,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [for (final w in words) _chip(w)],
+                  ),
+                ),
+              ),
+              _button(Icons.play_arrow_rounded, 'Speak', onSpeak),
+              _button(
+                  Icons.backspace_outlined, 'Delete last word', onDeleteLast),
+              _button(Icons.close_rounded, 'Clear', onClear),
+              trailing,
+            ]),
           ),
-        ),
-        _button(Icons.play_arrow_rounded, 'Speak', onSpeak),
-        _button(Icons.backspace_outlined, 'Delete last word', onDeleteLast),
-        _button(Icons.close_rounded, 'Clear', onClear),
-        trailing,
-      ]),
+          if (line != null)
+            SizedBox(
+              key: const ValueKey('sentence-line'),
+              height: lineHeight,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Text(line!,
+                    maxLines: 1,
+                    style:
+                        const TextStyle(fontSize: 15, color: BoloTheme.text)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

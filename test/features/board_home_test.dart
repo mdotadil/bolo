@@ -12,6 +12,7 @@ import 'package:bolo/features/core_board/core_vocab_provider.dart';
 import 'package:bolo/models/board.dart';
 import 'package:bolo/services/board_store.dart';
 import 'package:bolo/services/recording_player.dart';
+import 'package:bolo/services/settings_store.dart';
 import '../support/fakes.dart';
 
 const _vocab = '''
@@ -78,6 +79,7 @@ void main() {
       ttsProvider.overrideWithValue(FakeTts()),
       recordingPlayerProvider.overrideWithValue(FakePlayer()),
       docsDirProvider.overrideWithValue(tmp),
+      settingsStoreProvider.overrideWithValue(SettingsStore(tmp)),
       coreVocabSourceProvider.overrideWithValue(() async => _vocab),
     ],
     child: const MaterialApp(home: BoardHome()),
