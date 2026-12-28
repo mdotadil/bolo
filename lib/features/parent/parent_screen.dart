@@ -755,8 +755,11 @@ class _AiDownloadDialogState extends State<_AiDownloadDialog> {
         content: percent == null
             ? Text(
                 widget.bundled
+                    // An iPhone uses the file where it is; Android copies it
+                    // out first (measured 2026-12-28).
                     ? 'The model is already in the app. Setting it up uses '
-                        'about 1.2 GB of space.'
+                        'about ${Theme.of(context).platform == TargetPlatform.iOS ? '0.6' : '1.2'} '
+                        'GB of space.'
                     : 'About 600 MB to download. It uses about '
                         '1.2 GB of space. Wi-Fi recommended.',
               )

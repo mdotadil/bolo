@@ -151,14 +151,15 @@ class EdgeAiFillModel implements FillModel {
   Future<bool> isBundled() async {
     try {
       // The file is not in git: a build that has it carries the model, and
-      // any other build downloads it (android/app/src/main/assets/models/).
+      // any other build downloads it (android/app/src/main/assets/models/,
+      // which the iOS "Bundle AI model" build phase reads too).
       return await deviceChannel.invokeMethod<bool>(
             'hasBundledModel',
             aiModelFile,
           ) ??
           false;
     } on MissingPluginException {
-      return false; // iOS has no such call: it downloads
+      return false; // no such call here (a test, the desktop): it downloads
     }
   }
 

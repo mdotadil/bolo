@@ -17,6 +17,12 @@ import UIKit
     FlutterMethodChannel(
       name: "bolo/device", binaryMessenger: engineBridge.applicationRegistrar.messenger()
     ).setMethodCallHandler { call, result in
+      if call.method == "hasBundledModel" {
+        // True when this build carries the named AI model file (the "Bundle AI model" build phase).
+        let name = call.arguments as? String ?? ""
+        result(!name.isEmpty && Bundle.main.path(forResource: name, ofType: nil) != nil)
+        return
+      }
       guard call.method == "excludeFromBackup" else {
         result(FlutterMethodNotImplemented)
         return

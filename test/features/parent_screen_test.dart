@@ -466,6 +466,22 @@ void main() {
         expect(find.textContaining('Download failed'), findsNothing);
       });
 
+      // Android copies the model out of the app; an iPhone uses it in place.
+      for (final (platform, space) in [
+        (TargetPlatform.android, '1.2 GB'),
+        (TargetPlatform.iOS, '0.6 GB'),
+      ]) {
+        testWidgets('set-up names $space on $platform', (tester) async {
+          model.bundled = true;
+          await open(tester);
+          await tapAi(tester);
+          expect(
+              find.text('The model is already in the app. Setting it up '
+                  'uses about $space of space.'),
+              findsOneWidget);
+        }, variant: TargetPlatformVariant.only(platform));
+      }
+
       testWidgets('download success switches to AI', (tester) async {
         model.installGate = Completer<void>();
         await open(tester);
