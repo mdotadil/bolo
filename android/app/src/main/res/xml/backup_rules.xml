@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- files/ holds the AI engine's caches, hundreds of MB: over the 25 MB quota they
-     would stop the whole backup. Bolo's own data is in app_flutter/. -->
+     would stop the whole backup. Bolo's own data is in app_flutter/, and so
+     is the copy of an AI model that came in the build (614 MB), with its
+     .part file while the copy runs. -->
 <full-backup-content>
     <exclude domain="file" path="." />
+    <exclude domain="root" path="app_flutter/Qwen3-0.6B.litertlm" />
+    <exclude domain="root" path="app_flutter/Qwen3-0.6B.litertlm.part" />
 </full-backup-content>

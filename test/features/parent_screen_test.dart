@@ -411,6 +411,21 @@ void main() {
         expect(model.installs, 0);
       });
 
+      testWidgets('a model in the app is set up, not downloaded',
+          (tester) async {
+        model.bundled = true;
+        model.installFails = true;
+        await open(tester);
+        await tapAi(tester);
+        expect(find.text('Set up the AI model?'), findsOneWidget);
+        expect(find.textContaining('download'), findsNothing);
+        await tapText(tester, 'Set up');
+        expect(model.installs, 1);
+        expect(find.textContaining('Could not set up the AI model'),
+            findsOneWidget);
+        expect(find.textContaining('Download failed'), findsNothing);
+      });
+
       testWidgets('download success switches to AI', (tester) async {
         model.installGate = Completer<void>();
         await open(tester);

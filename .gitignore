@@ -48,3 +48,6 @@ app.*.map.json
 # Release signing (never commit keystore or its passwords)
 android/key.properties
 *.keystore
+
+# The AI model is put here by hand to build it into the app (see the README.md beside it)
+/android/app/src/main/assets/models/*.litertlm

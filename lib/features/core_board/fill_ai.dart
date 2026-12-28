@@ -11,7 +11,12 @@ import 'sentence.dart';
 abstract class FillModel {
   Future<bool> isInstalled();
 
-  /// Downloads the model. onProgress gets 0 to 100. Throws when it fails or is
+  /// True when this build carries the model file: [install] then copies it,
+  /// with no download.
+  Future<bool> isBundled();
+
+  /// Downloads the model, or copies it when [isBundled]. onProgress gets 0 to
+  /// 100 for a download and only 100 for a copy. Throws when it fails or is
   /// cancelled.
   Future<void> install(void Function(int percent) onProgress);
 

@@ -39,7 +39,8 @@ class ParentScreen extends ConsumerStatefulWidget {
 class _ParentScreenState extends ConsumerState<ParentScreen> {
   int _categoryIndex = 0;
   double? _pendingRate;
-  bool _aiDownloadFailed = false;
+  /// What to tell the parent after an install that failed; null when none did.
+  String? _aiInstallFailed;
 
   @override
   Widget build(BuildContext context) {
@@ -364,7 +365,7 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
         // So a tap on a selected AI reaches us: with no model it downloads.
         emptySelectionAllowed: true,
         onSelectionChanged: (s) {
-          setState(() => _aiDownloadFailed = false);
+          setState(() => _aiInstallFailed = null);
           final value = s.firstOrNull ?? shown;
           if (value == SentenceFill.ai) {
             _pickAi();
@@ -381,12 +382,7 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
         ),
       ),
       if (!supported) const Text('AI needs a newer phone.', style: small),
-      if (_aiDownloadFailed)
-        const Text(
-          'Download failed. Try again on fast Wi-Fi. '
-          'Whole sentences is unchanged.',
-          style: small,
-        ),
+      if (_aiInstallFailed case final text?) Text(text, style: small),
       if (ref.watch(_aiInstalledProvider).valueOrNull ?? false)
         TextButton(
           key: const ValueKey('ai-remove'),
@@ -406,13 +402,27 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
       // Ask to download: install is what can tell the parent it failed.
     }
     if (!installed) {
+      var bundled = false;
+      try {
+        bundled = await model.isBundled();
+      } catch (_) {
+        // Ask as for a download: install is what can tell the parent it failed.
+      }
       if (!mounted) return;
       final ok = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _AiDownloadDialog(model),
+        builder: (_) => _AiDownloadDialog(model, bundled: bundled),
       );
-      if (ok == false && mounted) setState(() => _aiDownloadFailed = true);
+      if (ok == false && mounted) {
+        setState(
+          () => _aiInstallFailed = bundled
+              ? 'Could not set up the AI model. Free up some space and try '
+                  'again. Whole sentences is unchanged.'
+              : 'Download failed. Try again on fast Wi-Fi. '
+                  'Whole sentences is unchanged.',
+        );
+      }
       if (ok != true) return;
     }
     await settings.setSentenceFill(SentenceFill.ai);
@@ -666,8 +676,11 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
 
 /// Pops true when installed, false when the download failed, null on cancel.
 class _AiDownloadDialog extends StatefulWidget {
-  const _AiDownloadDialog(this.model);
+  const _AiDownloadDialog(this.model, {required this.bundled});
   final FillModel model;
+
+  /// The model is in the app: the install copies it, with no download.
+  final bool bundled;
   @override
   State<_AiDownloadDialog> createState() => _AiDownloadDialogState();
 }
@@ -702,13 +715,21 @@ class _AiDownloadDialogState extends State<_AiDownloadDialog> {
         if (result == null && _percent != null) widget.model.cancelInstall();
       },
       child: AlertDialog(
-        title: const Text('Download the AI model?'),
+        title: Text(
+          widget.bundled ? 'Set up the AI model?' : 'Download the AI model?',
+        ),
         content: percent == null
-            ? const Text('About 600 MB to download. It uses about '
-                '1.2 GB of space. Wi-Fi recommended.')
+            ? Text(
+                widget.bundled
+                    ? 'The model is already in the app. Setting it up uses '
+                        'about 1.2 GB of space.'
+                    : 'About 600 MB to download. It uses about '
+                        '1.2 GB of space. Wi-Fi recommended.',
+              )
             : LinearProgressIndicator(
                 key: const ValueKey('ai-download-progress'),
-                value: percent / 100,
+                // The copy of a model in the app reports no progress.
+                value: widget.bundled ? null : percent / 100,
               ),
         actions: [
           TextButton(
@@ -718,7 +739,7 @@ class _AiDownloadDialogState extends State<_AiDownloadDialog> {
           if (percent == null)
             FilledButton(
               onPressed: _download,
-              child: const Text('Download'),
+              child: Text(widget.bundled ? 'Set up' : 'Download'),
             ),
         ],
       ),

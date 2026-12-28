@@ -10,8 +10,14 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "bolo/device")
             .setMethodCallHandler { call, result ->
-                if (call.method == "sdkInt") result.success(Build.VERSION.SDK_INT)
-                else result.notImplemented()
+                when (call.method) {
+                    "sdkInt" -> result.success(Build.VERSION.SDK_INT)
+                    // True when this build carries the named AI model file.
+                    "hasBundledModel" -> result.success(
+                        assets.list("models")?.contains(call.arguments as? String) == true
+                    )
+                    else -> result.notImplemented()
+                }
             }
     }
 }

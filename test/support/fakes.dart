@@ -84,6 +84,7 @@ class FakeFillModel implements FillModel {
   bool fail = false;
   bool installFails = false;
   bool installed = true;
+  bool bundled = false;
   bool checkFails = false;
   int installs = 0;
   int cancels = 0;
@@ -103,6 +104,9 @@ class FakeFillModel implements FillModel {
     if (checkGate != null) await checkGate!.future;
     return installed;
   }
+
+  @override
+  Future<bool> isBundled() async => bundled;
 
   @override
   Future<void> install(void Function(int percent) onProgress) async {

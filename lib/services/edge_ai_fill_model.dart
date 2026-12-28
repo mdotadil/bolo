@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
@@ -147,6 +148,21 @@ class EdgeAiFillModel implements FillModel {
   }
 
   @override
+  Future<bool> isBundled() async {
+    try {
+      // The file is not in git: a build that has it carries the model, and
+      // any other build downloads it (android/app/src/main/assets/models/).
+      return await deviceChannel.invokeMethod<bool>(
+            'hasBundledModel',
+            aiModelFile,
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false; // iOS has no such call: it downloads
+    }
+  }
+
+  @override
   Future<void> install(void Function(int percent) onProgress) {
     final cancel = _cancel = CancelToken();
     final done = _install.then((_) => _runInstall(onProgress, cancel));
@@ -159,24 +175,30 @@ class EdgeAiFillModel implements FillModel {
     CancelToken cancel,
   ) async {
     await _init();
-    final builder = FlutterEdgeAi.installModel(
+    builder() => FlutterEdgeAi.installModel(
       // Not qwen3: the plugin would append " /no_think" to the user text, which lowers answer quality (measured 2026-12-28).
       modelType: ModelType.general,
       fileType: ModelFileType.litertlm,
     );
     if (_localModelFile != '') {
       final docs = await getApplicationDocumentsDirectory();
-      await builder
+      await builder()
           .fromFile('${docs.path}/$_localModelFile')
           .withCancelToken(cancel)
           .install();
       onProgress(100);
       return;
     }
-    final installed = await builder
-        .fromNetwork(aiModelUrl, expectedSize: aiModelBytes)
-        // 100 is for a checked, active model.
-        .withProgress((percent) => onProgress(percent.clamp(0, 99)))
+    final bundled = await isBundled();
+    final source = bundled
+        // Not fromAsset: its copy sends one event per kilobyte, which took
+        // over 8 minutes on the emulator (2026-12-28). This one has no progress.
+        ? builder().fromBundled(aiModelFile)
+        : builder()
+              .fromNetwork(aiModelUrl, expectedSize: aiModelBytes)
+              // 100 is for a checked, active model.
+              .withProgress((percent) => onProgress(percent.clamp(0, 99)));
+    final installed = await source
         .withCancelToken(cancel)
         .install(activate: false);
     await orUninstall(() async {
@@ -185,7 +207,13 @@ class EdgeAiFillModel implements FillModel {
         throw StateError('The model file does not match its SHA-256');
       }
       cancel.throwIfCancelled();
-      await FlutterEdgeAi.activateModel(installed.installationId);
+      if (bundled) {
+        // A bundled model has no id to activate by. A second install copies
+        // nothing and makes it active.
+        await builder().fromBundled(aiModelFile).install();
+      } else {
+        await FlutterEdgeAi.activateModel(installed.installationId);
+      }
       cancel.throwIfCancelled(); // a Cancel during the activation
     }, () => FlutterEdgeAi.uninstallModel(_installedName));
     onProgress(100);
