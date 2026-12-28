@@ -156,6 +156,26 @@ void main() {
     expect(await speech.languageAvailable('fr'), isTrue);
   });
 
+  test('boy or girl goes to the tts with every spoken text', () async {
+    await speech.configure(
+        rate: 0.5, language: 'en', gender: ChildGender.boy);
+    expect(tts.calls, contains('lang:en-US:boy'));
+    tts.calls.clear();
+    await speech.speakText('good night', language: 'ur');
+    expect(tts.calls,
+        containsAllInOrder(['stop', 'lang:ur-PK:boy', 'speak:good night']));
+    await speech.speakCard(const SymbolCard(id: 'eat', labels: {'en': 'eat'}),
+        language: 'en');
+    expect(tts.calls, containsAllInOrder(['lang:en-US:boy', 'speak:eat']));
+  });
+
+  test('voiceAvailable asks the tts for that language and child', () async {
+    expect(await speech.voiceAvailable('ur', ChildGender.boy), isTrue);
+    tts.noVoice.add('ur-PK:boy');
+    expect(await speech.voiceAvailable('ur', ChildGender.boy), isFalse);
+    expect(await speech.voiceAvailable('ur', ChildGender.girl), isTrue);
+  });
+
   group('female clips', () {
     const eat = SymbolCard(id: 'eat', labels: {'en': 'eat'});
     test('prefers <id>.f.mp3 when listed', () async {

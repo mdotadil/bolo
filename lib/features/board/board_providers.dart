@@ -34,15 +34,19 @@ class BoardNotifier extends AsyncNotifier<Board> {
   Future<Board> build() async {
     final board = await ref.read(boardStoreProvider).load();
     try {
-      await ref
-          .read(speechServiceProvider)
-          .configure(rate: board.speechRate, language: board.activeLanguage);
+      await _configureSpeech(board);
     } catch (_) {
       // TTS platform channel can throw (no engine, missing voice). Speech
       // becomes silently unavailable rather than blanking the whole app.
     }
     return board;
   }
+
+  Future<void> _configureSpeech(Board b) =>
+      ref.read(speechServiceProvider).configure(
+          rate: b.speechRate,
+          language: b.activeLanguage,
+          gender: b.childGender);
 
   Future<void> _update(Board next) async {
     state = AsyncData(next);
@@ -172,16 +176,20 @@ class BoardNotifier extends AsyncNotifier<Board> {
 
   Future<void> setSpeechRate(double rate) async {
     await _update(_board.copyWith(speechRate: rate));
-    await ref
-        .read(speechServiceProvider)
-        .configure(rate: rate, language: _board.activeLanguage);
+    await _configureSpeech(_board);
   }
 
   Future<void> setBoardStyle(BoardStyle style) =>
       _update(_board.copyWith(boardStyle: style));
 
-  Future<void> setChildGender(ChildGender gender) =>
-      _update(_board.copyWith(childGender: gender));
+  Future<void> setChildGender(ChildGender gender) async {
+    await _update(_board.copyWith(childGender: gender));
+    try {
+      await _configureSpeech(_board); // the voice follows boy or girl
+    } catch (_) {
+      // Speech config failure never blocks the board (same rule as build()).
+    }
+  }
 
   Future<void> setCoreLevel(int level) =>
       _update(_board.copyWith(coreLevel: level.clamp(1, 3)));
@@ -189,9 +197,7 @@ class BoardNotifier extends AsyncNotifier<Board> {
   Future<void> setActiveLanguage(String lang) async {
     await _update(_board.copyWith(activeLanguage: lang));
     try {
-      await ref
-          .read(speechServiceProvider)
-          .configure(rate: _board.speechRate, language: lang);
+      await _configureSpeech(_board);
     } catch (_) {
       // Speech config failure never blocks the board (same rule as build()).
     }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bolo/features/core_board/fill_ai.dart';
+import 'package:bolo/models/board.dart';
 import 'package:bolo/services/audio_recorder.dart';
 import 'package:bolo/services/recording_player.dart';
 import 'package:bolo/services/speech_service.dart';
@@ -22,6 +23,9 @@ class FakeTts implements Tts {
   /// TTS tags to report as missing (e.g. add 'ur-PK' to simulate a phone
   /// without an Urdu voice).
   final unavailable = <String>{};
+
+  /// 'tag:gender' pairs the phone has no matching voice for, e.g. 'ur-PK:boy'.
+  final noVoice = <String>{};
   @override
   Future<void> init() async => calls.add('init');
   @override
@@ -33,10 +37,14 @@ class FakeTts implements Tts {
   @override
   Future<void> speakAndWait(String text) async => calls.add('speakWait:$text');
   @override
-  Future<void> setLanguage(String tag) async => calls.add('lang:$tag');
+  Future<void> setLanguage(String tag, {ChildGender? gender}) async =>
+      calls.add(gender == null ? 'lang:$tag' : 'lang:$tag:${gender.name}');
   @override
   Future<bool> isLanguageAvailable(String tag) async =>
       !unavailable.contains(tag);
+  @override
+  Future<bool> hasVoice(String tag, ChildGender gender) async =>
+      !noVoice.contains('$tag:${gender.name}');
 }
 
 class FakePlayer implements RecordingPlayer {

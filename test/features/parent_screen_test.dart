@@ -74,6 +74,44 @@ void main() {
       .read(boardNotifierProvider)
       .value!;
 
+  Finder inDialog(String text) =>
+      find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
+
+  testWidgets('Boy or Girl is on the Simple board too', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(boardOf(tester).childGender, isNull);
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('gender-segments')),
+        matching: find.text('Boy')));
+    await settle(tester);
+    expect(boardOf(tester).childGender, ChildGender.boy);
+    expect(boardOf(tester).boardStyle, BoardStyle.simple);
+    expect(tts.calls, contains('lang:en-US:boy'));
+    expect(find.byKey(const ValueKey('gender-voice-note')), findsNothing);
+  });
+
+  testWidgets('a note says when the phone has no voice to match',
+      (tester) async {
+    tts.noVoice.add('en-US:boy');
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('gender-voice-note')), findsNothing);
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('gender-segments')),
+        matching: find.text('Boy')));
+    await settle(tester);
+    expect(
+        find.text("No man's voice found for English on this phone. "
+            "Bolo uses the phone's usual voice."),
+        findsOneWidget);
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('gender-segments')),
+        matching: find.text('Girl')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('gender-voice-note')), findsNothing);
+  });
+
   testWidgets('Core words asks gender first, Girl selects core + girl',
       (tester) async {
     await tester.pumpWidget(app());
@@ -81,9 +119,11 @@ void main() {
     await tester.tap(find.text('Core words'));
     await tester.pumpAndSettle();
     expect(find.text('Is your child a boy or a girl?'), findsOneWidget);
-    expect(find.text('Bolo uses this for word forms in Urdu, Arabic, French and Spanish.'),
+    expect(
+        find.text('Bolo uses this for the voice, and for word forms in Urdu, '
+            'Arabic, French and Spanish.'),
         findsOneWidget);
-    await tester.tap(find.text('Girl'));
+    await tester.tap(inDialog('Girl'));
     await settle(tester);
     final b = boardOf(tester);
     expect(b.boardStyle, BoardStyle.core);
@@ -108,7 +148,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Core words'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Boy'));
+    await tester.tap(inDialog('Boy'));
     await settle(tester);
     await tester.tap(find.descendant(
         of: find.byKey(const ValueKey('level-segments')),

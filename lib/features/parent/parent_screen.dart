@@ -300,21 +300,31 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
                 style: TextStyle(fontSize: 12),
               ),
             ),
-            const SizedBox(height: 12),
-            const Text('Child'),
-            const SizedBox(height: 8),
-            SegmentedButton<ChildGender>(
-              key: const ValueKey('gender-segments'),
-              emptySelectionAllowed: true,
-              segments: const [
-                ButtonSegment(value: ChildGender.boy, label: Text('Boy')),
-                ButtonSegment(value: ChildGender.girl, label: Text('Girl')),
-              ],
-              selected: {if (board.childGender != null) board.childGender!},
-              onSelectionChanged: (s) {
-                if (s.isNotEmpty) notifier.setChildGender(s.first);
-              },
+          ],
+          const SizedBox(height: 12),
+          const Text('Child'),
+          const SizedBox(height: 8),
+          SegmentedButton<ChildGender>(
+            key: const ValueKey('gender-segments'),
+            emptySelectionAllowed: true,
+            segments: const [
+              ButtonSegment(value: ChildGender.boy, label: Text('Boy')),
+              ButtonSegment(value: ChildGender.girl, label: Text('Girl')),
+            ],
+            selected: {if (board.childGender != null) board.childGender!},
+            onSelectionChanged: (s) {
+              if (s.isNotEmpty) notifier.setChildGender(s.first);
+            },
+          ),
+          const Padding(
+            padding: EdgeInsetsDirectional.only(top: 4),
+            child: Text(
+              "Bolo speaks in a man's or a woman's voice to match.",
+              style: TextStyle(fontSize: 12),
             ),
+          ),
+          if (board.childGender case final gender?) _voiceNote(board, gender),
+          if (core) ...[
             const SizedBox(height: 12),
             ..._wholeSentences(),
           ],
@@ -444,12 +454,36 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
     if (mounted) ref.invalidate(_aiInstalledProvider);
   }
 
+  /// One line when the phone speaks [board]'s language but has no voice that
+  /// matches [gender]. A language with no voice at all has its own note.
+  Widget _voiceNote(Board board, ChildGender gender) {
+    final speech = ref.read(speechServiceProvider);
+    final language = board.activeLanguage;
+    return FutureBuilder<bool>(
+      future: speech.languageAvailable(language).then((speaks) async =>
+          speaks && !await speech.voiceAvailable(language, gender)),
+      builder: (context, snap) => snap.data == true
+          ? Padding(
+              padding: const EdgeInsetsDirectional.only(top: 4),
+              child: Text(
+                "No ${gender == ChildGender.boy ? "man's" : "woman's"} voice "
+                'found for ${languageDisplayNames[language]} on this phone. '
+                "Bolo uses the phone's usual voice.",
+                key: const ValueKey('gender-voice-note'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+
   Future<ChildGender?> _askGender() => showDialog<ChildGender>(
     context: context,
     builder: (c) => AlertDialog(
       title: const Text('Is your child a boy or a girl?'),
       content: const Text(
-        'Bolo uses this for word forms in Urdu, Arabic, French and Spanish.',
+        'Bolo uses this for the voice, and for word forms in Urdu, Arabic, '
+        'French and Spanish.',
       ),
       actions: [
         TextButton(

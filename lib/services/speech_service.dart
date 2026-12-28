@@ -23,8 +23,71 @@ abstract class Tts {
 
   /// Completes when the utterance has finished (not just started).
   Future<void> speakAndWait(String text);
-  Future<void> setLanguage(String tag);
+
+  /// Sets the language, and the phone voice that matches [gender] when the
+  /// phone has one.
+  Future<void> setLanguage(String tag, {ChildGender? gender});
   Future<bool> isLanguageAvailable(String tag);
+
+  /// Whether the phone has a voice for [tag] that matches [gender].
+  Future<bool> hasVoice(String tag, ChildGender gender);
+}
+
+/// Google's Android voices as (man, woman) per language tag. English and Urdu
+/// were checked by pitch on the emulator (2026-12-28); Arabic, French and
+/// Spanish come from Readium's list (github.com/readium/speech, json/).
+/// Pakistan Urdu has no man, so the boy voice is the India one (Adil's pick).
+const _googleVoices = {
+  'en-US': ('en-us-x-iom-local', 'en-us-x-iog-local'),
+  'ur-PK': ('ur-in-x-urb-local', 'ur-pk-x-cfn-local'),
+  'ar-SA': ('ar-xa-x-ard-local', 'ar-xa-x-arc-local'),
+  'fr-FR': ('fr-fr-x-frd-local', 'fr-fr-x-frc-local'),
+  'es-ES': ('es-es-x-eed-local', 'es-es-x-eee-local'),
+};
+
+/// The voice for [tag] that matches [gender], out of the plugin's [voices]
+/// list, or null to leave the phone's usual voice. With no [gender] it only
+/// helps an iPhone that files the language under another region (its Arabic
+/// voice is ar-001, Bolo asks for ar-SA).
+Map<String, String>? pickVoice(
+    List<Map> voices, String tag, ChildGender? gender,
+    {required bool android}) {
+  if (android) {
+    final names = _googleVoices[tag];
+    if (gender == null || names == null) return null;
+    final name = gender == ChildGender.boy ? names.$1 : names.$2;
+    for (final v in voices) {
+      if (v['name'] == name && !'${v['features']}'.contains('notInstalled')) {
+        return {'name': name, 'locale': '${v['locale']}'};
+      }
+    }
+    return null;
+  }
+  final language = tag.split('-').first.toLowerCase();
+  bool exact(Map v) => '${v['locale']}'.toLowerCase() == tag.toLowerCase();
+  // Apple's real voices only: the rest are jokes and robots (Fred, Eddy).
+  final real = voices.where((v) {
+    final id = '${v['identifier']}';
+    return '${v['locale']}'.toLowerCase().split('-').first == language &&
+        (id.startsWith('com.apple.voice.') ||
+            id.startsWith('com.apple.ttsbundle.'));
+  });
+  if (gender == null && real.any(exact)) return null;
+  final wanted = switch (gender) {
+    ChildGender.boy => 'male',
+    ChildGender.girl => 'female',
+    null => null,
+  };
+  // The child's own region first, then the better quality.
+  int score(Map v) =>
+      (exact(v) ? 10 : 0) +
+      (const {'premium': 2, 'enhanced': 1}[v['quality']] ?? 0);
+  Map? best;
+  for (final v in real) {
+    if (wanted != null && v['gender'] != wanted) continue;
+    if (best == null || score(v) > score(best)) best = v;
+  }
+  return best?.map((k, v) => MapEntry('$k', '$v'));
 }
 
 /// Production adapter. The iOS audio category is the load-bearing part:
@@ -63,11 +126,37 @@ class FlutterTtsAdapter implements Tts {
     }
   }
 
+  List<Map>? _voices;
+
+  /// [fresh] asks the phone again, so a voice downloaded since is found.
+  Future<Map<String, String>?> _pick(String tag, ChildGender? gender,
+      {bool fresh = false}) async {
+    if (Platform.isAndroid && gender == null) return null;
+    try {
+      if (fresh || _voices == null) {
+        _voices = ((await _tts.getVoices) as List?)?.cast<Map>() ?? const [];
+      }
+    } catch (_) {
+      return null; // no list: the phone's usual voice
+    }
+    return pickVoice(_voices!, tag, gender, android: Platform.isAndroid);
+  }
+
   @override
-  Future<void> setLanguage(String tag) => _tts.setLanguage(tag);
+  Future<void> setLanguage(String tag, {ChildGender? gender}) async {
+    await _tts.setLanguage(tag); // also drops the voice set before
+    final voice = await _pick(tag, gender) ?? await _pick(tag, null);
+    if (voice != null) await _tts.setVoice(voice);
+  }
+
   @override
   Future<bool> isLanguageAvailable(String tag) async =>
-      (await _tts.isLanguageAvailable(tag)) == true;
+      (await _tts.isLanguageAvailable(tag)) == true ||
+      await _pick(tag, null) != null;
+
+  @override
+  Future<bool> hasVoice(String tag, ChildGender gender) async =>
+      await _pick(tag, gender, fresh: true) != null;
 }
 
 class SpeechService {
@@ -93,6 +182,7 @@ class SpeechService {
   final Future<Set<String>> Function() _loadBundledClips;
   Future<Set<String>>? _clipsFuture;
   bool _initialized = false;
+  ChildGender? _gender;
 
   /// Bundled clip keys, loaded once. A load failure means "no clips", never
   /// an error: the card still speaks through TTS.
@@ -104,14 +194,24 @@ class SpeechService {
         }
       }();
 
-  Future<void> configure({required double rate, String language = 'en'}) async {
+  /// [gender] is the child's: the phone voice follows it from here on.
+  Future<void> configure(
+      {required double rate,
+      String language = 'en',
+      ChildGender? gender}) async {
+    _gender = gender;
     if (!_initialized) {
       await _tts.init();
       _initialized = true;
     }
     await _tts.setSpeechRate(rate);
-    await _tts.setLanguage(_ttsTag[language] ?? 'en-US');
+    await _tts.setLanguage(_ttsTag[language] ?? 'en-US', gender: gender);
   }
+
+  /// Whether the phone has a voice for [language] that matches [gender].
+  /// Drives the parent-mode "no man's voice" note.
+  Future<bool> voiceAvailable(String language, ChildGender gender) =>
+      _tts.hasVoice(_ttsTag[language] ?? 'en-US', gender);
 
   /// Whether the device has a TTS voice for [language] (a supportedLanguages
   /// code). Drives the parent-mode "voice not available" note.
@@ -229,7 +329,7 @@ class SpeechService {
 
   Future<void> _speak(String text, String language, bool wait) async {
     await _interrupt(wait);
-    await _tts.setLanguage(_ttsTag[language] ?? 'en-US');
+    await _tts.setLanguage(_ttsTag[language] ?? 'en-US', gender: _gender);
     await (wait ? _tts.speakAndWait(text) : _tts.speak(text));
   }
 }

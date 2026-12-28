@@ -37,10 +37,13 @@ class ThrowingTts implements Tts {
   Future<void> speakAndWait(String text) async =>
       throw StateError('no TTS engine available');
   @override
-  Future<void> setLanguage(String tag) async =>
+  Future<void> setLanguage(String tag, {ChildGender? gender}) async =>
       throw StateError('no TTS engine available');
   @override
   Future<bool> isLanguageAvailable(String tag) async =>
+      throw StateError('no TTS engine available');
+  @override
+  Future<bool> hasVoice(String tag, ChildGender gender) async =>
       throw StateError('no TTS engine available');
 }
 
@@ -168,6 +171,20 @@ void main() {
     expect(tts.calls, contains('lang:ur-PK'));
     final reloaded = await store.load();
     expect(reloaded.activeLanguage, 'ur');
+  });
+
+  test('boy or girl sets the voice at once, and again after a restart',
+      () async {
+    final n = container.read(boardNotifierProvider.notifier);
+    await container.read(boardNotifierProvider.future);
+    tts.calls.clear();
+    await n.setChildGender(ChildGender.boy);
+    expect(tts.calls, contains('lang:en-US:boy'));
+
+    container.invalidate(boardNotifierProvider);
+    tts.calls.clear();
+    await container.read(boardNotifierProvider.future);
+    expect(tts.calls, contains('lang:en-US:boy'));
   });
 
   test('core board setters persist and clamp level', () async {
