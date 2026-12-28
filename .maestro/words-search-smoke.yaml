@@ -1,0 +1,21 @@
+# Smoke: Parent mode opens the Words screen; a search narrows the list.
+# Build with a short gate so Maestro's longPressOn (~1s) clears it:
+#   flutter run --dart-define=BOLO_GATE_MS=800   (keep it running, then: maestro test .maestro/words-search-smoke.yaml)
+# clearState: true starts from the bundled Simple board, whose first
+# category has both "eat" and "drink".
+appId: com.mdotadil.bolo
+---
+- launchApp:
+    clearState: true
+- longPressOn:
+    id: "grownup-gate"
+- assertVisible: "Parent mode"
+- tapOn:
+    id: "words-row"
+- assertVisible: "eat"
+- assertVisible: "drink"
+- tapOn:
+    id: "word-search"
+- inputText: "drin"
+- assertVisible: "drink"
+- assertNotVisible: "eat"

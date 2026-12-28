@@ -4,12 +4,8 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../models/board.dart';
-import '../../models/core_vocab.dart';
-import '../../models/grid_class.dart';
-import '../core_board/core_vocab_provider.dart';
 import '../core_board/fill_ai.dart';
 import '../../services/ai_support.dart';
 import '../../services/app_channel.dart';
@@ -18,11 +14,11 @@ import '../../services/settings_store.dart';
 import '../../services/telemetry_service.dart';
 import '../board/board_providers.dart';
 import 'about_page.dart';
-import 'add_card_sheet.dart';
 import 'insights_section.dart';
 import 'record_sheet.dart';
 import 'supporter_section.dart';
 import 'type_to_speak.dart';
+import 'words_screen.dart';
 
 /// false on an unsupported phone, without touching the model.
 final _aiInstalledProvider = FutureProvider.autoDispose<bool>((ref) async {
@@ -37,7 +33,6 @@ class ParentScreen extends ConsumerStatefulWidget {
 }
 
 class _ParentScreenState extends ConsumerState<ParentScreen> {
-  int _categoryIndex = 0;
   double? _pendingRate;
   /// What to tell the parent after an install that failed; null when none did.
   String? _aiInstallFailed;
@@ -51,8 +46,6 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load board: $e')),
         data: (board) {
-          final category = board.categories[_categoryIndex];
-          final core = board.boardStyle == BoardStyle.core;
           return ListView(children: [
             _boardSection(board),
             Padding(
@@ -100,47 +93,20 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
                 ),
               ]),
             ),
-            if (!core) ...[
-              Padding(
-                padding: const EdgeInsetsDirectional.all(12),
-                child: Row(children: [
-                  Expanded(
-                    child: DropdownButton<int>(
-                      isExpanded: true,
-                      value: _categoryIndex,
-                      items: [
-                        for (var i = 0; i < board.categories.length; i++)
-                          DropdownMenuItem(
-                              value: i,
-                              child: Text(board.categories[i].names[board.activeLanguage] ??
-                                  board.categories[i].names['en'] ??
-                                  ''))
-                      ],
-                      onChanged: (i) => setState(() => _categoryIndex = i ?? 0),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton.icon(
-                    onPressed: () =>
-                        showAddCardSheet(context, ref, category.id),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add card'),
-                  ),
-                ]),
+            Semantics(
+              identifier: 'words-row',
+              child: ListTile(
+                key: const ValueKey('words-row'),
+                contentPadding:
+                    const EdgeInsetsDirectional.symmetric(horizontal: 12),
+                leading: const Icon(Icons.grid_view_outlined),
+                title: const Text('Words'),
+                subtitle: const Text('Search, record, hide and add words'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const WordsScreen())),
               ),
-              ReorderableListView(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                onReorderItem: (oldIndex, newIndex) => ref
-                    .read(boardNotifierProvider.notifier)
-                    .reorderCard(category.id, oldIndex, newIndex),
-                children: [
-                  for (final card in category.cards)
-                    _cardRow(board, card),
-                ],
-              ),
-              ],
-            if (core) ..._coreWords(board),
+            ),
             Padding(
               padding: const EdgeInsetsDirectional.all(12),
               child: Row(children: [
@@ -501,168 +467,6 @@ class _ParentScreenState extends ConsumerState<ParentScreen> {
       ],
     ),
   );
-
-  /// The layout this device draws (phone if that class has none).
-  GridLayout _deviceLayout(CoreVocab vocab) =>
-      vocab.layouts[gridClassFor(MediaQuery.sizeOf(context))] ??
-      vocab.layouts[GridClass.phone]!;
-
-  /// Core words grouped by Home then each folder, with record and hide.
-  List<Widget> _coreWords(Board board) {
-    final vocab = ref.watch(coreVocabProvider).valueOrNull;
-    if (vocab == null) return const [];
-    final lang = board.activeLanguage;
-    final words = {for (final w in vocab.words) w.id: w};
-    final layout = _deviceLayout(vocab);
-    final pages = [
-      ('home', 'Home'),
-      for (final f in vocab.folders)
-        if (layout.pages.containsKey(f.id))
-          (f.id, f.labels[lang] ?? f.labels['en']!),
-    ];
-    return [
-      Padding(
-        padding: const EdgeInsetsDirectional.all(12),
-        child: FilledButton.icon(
-          key: const ValueKey('add-core-word'),
-          onPressed: () => _addCoreWord(vocab),
-          icon: const Icon(Icons.add),
-          label: const Text('Add photo word'),
-        ),
-      ),
-      for (final (id, title) in pages) ...[
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 0),
-          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
-        ),
-        for (final e in layout.pages[id] ?? const <LayoutEntry>[])
-          if (words[e.ref] case final w?)
-            _coreRow(
-              board,
-              w.toCard(
-                gender: board.childGender,
-                recordings: board.recordingsFor(w.id),
-              ),
-            ),
-        for (final w in board.core.customWords.where((w) => w.folderId == id))
-          _coreRow(
-            board,
-            SymbolCard(
-              id: w.id,
-              labels: w.labels,
-              photoPath: w.photoPath,
-              recordings: board.recordingsFor(w.id),
-            ),
-          ),
-      ],
-    ];
-  }
-
-  Widget _coreRow(Board board, SymbolCard card) => ListTile(
-    key: ValueKey('row-${card.id}'),
-    leading: SizedBox(width: 40, height: 40, child: _thumb(card)),
-    title: Text(card.labels[board.activeLanguage] ?? card.labels['en'] ?? ''),
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          key: ValueKey('mic-${card.id}'),
-          icon: const Icon(Icons.mic_none),
-          onPressed: () => showRecordSheet(context, ref, card),
-        ),
-        Switch(
-          key: ValueKey('switch-${card.id}'),
-          value: !board.core.hiddenIds.contains(card.id),
-          onChanged: (_) => ref
-              .read(boardNotifierProvider.notifier)
-              .toggleCoreHidden(card.id),
-        ),
-      ],
-    ),
-  );
-
-  Future<void> _addCoreWord(CoreVocab vocab) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final layout = _deviceLayout(vocab);
-    final lang = ref.read(boardNotifierProvider).value?.activeLanguage ?? 'en';
-    final folder = await showDialog<String>(
-      context: context,
-      builder: (c) => SimpleDialog(
-        title: const Text('Which folder?'),
-        children: [
-          for (final f in vocab.folders)
-            if (layout.pages.containsKey(f.id))
-              SimpleDialogOption(
-              key: ValueKey('pick-folder-${f.id}'),
-              onPressed: () => Navigator.of(c).pop(f.id),
-              child: Text(f.labels[lang] ?? f.labels['en']!),
-            ),
-        ],
-      ),
-    );
-    if (folder == null || !mounted) return;
-    // The grid class this device draws the board with.
-    final grid = gridClassFor(MediaQuery.sizeOf(context));
-    showAddCardSheet(
-      context,
-      ref,
-      folder,
-      onSave: (label, path) async {
-        final ok = await ref
-            .read(boardNotifierProvider.notifier)
-            .addCoreCustomWord(
-              folderId: folder,
-              label: label,
-              photoPath: path,
-              grid: grid,
-              vocab: vocab,
-            );
-        if (!ok) {
-          try {
-            File(path).deleteSync(); // nothing saved: do not orphan the photo
-          } catch (_) {}
-          messenger.showSnackBar(
-            const SnackBar(content: Text('This folder is full.')),
-          );
-        }
-        return ok;
-      },
-    );
-  }
-
-  Widget _cardRow(Board board, SymbolCard card) {
-    return ListTile(
-      key: ValueKey('row-${card.id}'),
-      leading: SizedBox(width: 40, height: 40, child: _thumb(card)),
-      title: Text(card.labels[board.activeLanguage] ?? card.labels['en'] ?? ''),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton(
-          key: ValueKey('mic-${card.id}'),
-          icon: const Icon(Icons.mic_none),
-          onPressed: () => showRecordSheet(context, ref, card),
-        ),
-        Semantics(
-          identifier: 'switch-${card.id}',
-          child: Switch(
-            key: ValueKey('switch-${card.id}'),
-            value: !card.hidden,
-            onChanged: (_) =>
-                ref.read(boardNotifierProvider.notifier).toggleHidden(card.id),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  Widget _thumb(SymbolCard card) {
-    if (card.photoPath != null) {
-      return Image.file(File(card.photoPath!),
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const SizedBox.shrink());
-    }
-    if (card.symbolAsset != null) return SvgPicture.asset(card.symbolAsset!);
-    return const SizedBox.shrink();
-  }
 
   Future<void> _restoreFlow(BuildContext context) async {
     const typeGroup = XTypeGroup(label: 'Bolo backup', extensions: ['bolo']);

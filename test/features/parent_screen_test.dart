@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bolo/features/board/board_providers.dart';
 import 'package:bolo/features/parent/parent_screen.dart';
 import 'package:bolo/features/parent/record_sheet.dart';
+import 'package:bolo/features/parent/words_screen.dart';
 import 'package:bolo/features/core_board/core_vocab_provider.dart';
 import 'package:bolo/features/core_board/fill_ai.dart';
 import 'package:bolo/features/parent/photo_picker.dart';
@@ -29,18 +30,19 @@ void main() {
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  Widget app() => ProviderScope(overrides: [
+  Widget app({Widget home = const ParentScreen(), String json = _json}) =>
+      ProviderScope(overrides: [
         boardStoreProvider.overrideWithValue(
-            BoardStore(tmp, loadDefault: () async => _json)),
+            BoardStore(tmp, loadDefault: () async => json)),
         ttsProvider.overrideWithValue(tts),
         recordingPlayerProvider.overrideWithValue(FakePlayer()),
         docsDirProvider.overrideWithValue(tmp),
         settingsStoreProvider.overrideWithValue(SettingsStore(tmp)),
-      ], child: const MaterialApp(home: ParentScreen()));
+      ], child: MaterialApp(home: home));
 
   testWidgets('lists all cards of the category including hidden toggles',
       (tester) async {
-    await tester.pumpWidget(app());
+    await tester.pumpWidget(app(home: const WordsScreen()));
     await tester.pumpAndSettle();
     expect(find.text('eat'), findsOneWidget);
     expect(find.text('drink'), findsOneWidget);
@@ -49,11 +51,11 @@ void main() {
 
   testWidgets('toggling a switch hides the card in board state',
       (tester) async {
-    await tester.pumpWidget(app());
+    await tester.pumpWidget(app(home: const WordsScreen()));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('switch-eat')));
     await tester.pumpAndSettle();
-    final ctx = tester.element(find.byType(ParentScreen));
+    final ctx = tester.element(find.byType(WordsScreen));
     final board = ProviderScope.containerOf(ctx)
         .read(boardNotifierProvider).value!;
     expect(board.categories.single.cards.first.hidden, isTrue);
@@ -70,7 +72,7 @@ void main() {
   }
 
   Board boardOf(WidgetTester tester) => ProviderScope.containerOf(
-          tester.element(find.byType(ParentScreen)))
+          tester.element(find.byType(MaterialApp)))
       .read(boardNotifierProvider)
       .value!;
 
@@ -140,7 +142,8 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(boardOf(tester).boardStyle, BoardStyle.simple);
-    expect(find.byKey(const ValueKey('switch-eat')), findsOneWidget);
+    // Still the Simple board's Parent mode: no core-only controls.
+    expect(find.byKey(const ValueKey('fill-segments')), findsNothing);
   });
 
   testWidgets('level segment changes coreLevel', (tester) async {
@@ -183,7 +186,7 @@ void main() {
   testWidgets(
       'toggle switch through widget persists to disk, verified via a fresh store',
       (tester) async {
-    await tester.pumpWidget(app());
+    await tester.pumpWidget(app(home: const WordsScreen()));
     await tester.pumpAndSettle();
 
     final reloaded = await tester.runAsync(() async {
@@ -255,6 +258,8 @@ void main() {
     final board =
         ProviderScope.containerOf(ctx).read(boardNotifierProvider).value!;
     expect(board.activeLanguage, 'ar');
+    await tester.tap(find.byKey(const ValueKey('words-row')));
+    await tester.pumpAndSettle();
     expect(find.text('أكل'), findsOneWidget); // eat's ar label from fixture
   });
 
@@ -275,12 +280,74 @@ void main() {
   });
 
   testWidgets('all cards are listed flat, in category order', (tester) async {
-    await tester.pumpWidget(app());
+    await tester.pumpWidget(app(home: const WordsScreen()));
     await tester.pumpAndSettle();
     final eatY = tester.getTopLeft(find.byKey(const ValueKey('row-eat'))).dy;
     final drinkY =
         tester.getTopLeft(find.byKey(const ValueKey('row-drink'))).dy;
     expect(eatY, lessThan(drinkY));
+  });
+
+  testWidgets('Parent mode has a Words row that opens the words',
+      (tester) async {
+    // With the screen reader's tree on: the Maestro flows find both by id.
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('row-eat')), findsNothing);
+    final row = tester.getSemantics(find.byKey(const ValueKey('words-row')));
+    expect(row.identifier, 'words-row');
+    expect(row.label, contains('Words'));
+    await tester.tap(find.byKey(const ValueKey('words-row')));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .getSemantics(find.byKey(const ValueKey('word-search')))
+            .identifier,
+        'word-search');
+    expect(find.byKey(const ValueKey('row-eat')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('search finds a card in any category, in English or the board '
+      'language', (tester) async {
+    const twoCategories =
+        '{"speechRate":0.45,"activeLanguage":"ur","categories":['
+        '{"id":"wants","names":{"en":"Wants"},"cards":['
+        '{"id":"eat","labels":{"en":"eat","ur":"کھانا"}},'
+        '{"id":"drink","labels":{"en":"drink"}}]},'
+        '{"id":"play","names":{"en":"Play"},"cards":['
+        '{"id":"ball","labels":{"en":"ball","ur":"گیند"}}]}]}';
+    Future<void> search(String text) async {
+      await tester.enterText(find.byKey(const ValueKey('word-search')), text);
+      await tester.pumpAndSettle();
+    }
+
+    await tester
+        .pumpWidget(app(home: const WordsScreen(), json: twoCategories));
+    await tester.pumpAndSettle();
+    // No search: the picked category, to reorder, as before.
+    expect(find.byKey(const ValueKey('row-eat')), findsOneWidget);
+    expect(find.byKey(const ValueKey('row-ball')), findsNothing);
+    expect(find.byType(ReorderableListView), findsOneWidget);
+
+    await search('BAL');
+    expect(find.byKey(const ValueKey('row-ball')), findsOneWidget);
+    expect(find.byKey(const ValueKey('row-eat')), findsNothing);
+    expect(find.text('Play'), findsOneWidget); // its category heads it
+    expect(find.byType(ReorderableListView), findsNothing);
+
+    await search('کھا');
+    expect(find.byKey(const ValueKey('row-eat')), findsOneWidget);
+    expect(find.byKey(const ValueKey('row-ball')), findsNothing);
+
+    await search('zzz');
+    expect(find.text('No words match.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('word-search-clear')));
+    await tester.pumpAndSettle();
+    expect(find.text('No words match.'), findsNothing);
+    expect(find.byKey(const ValueKey('row-drink')), findsOneWidget);
   });
 
   group('core words', () {
@@ -304,7 +371,8 @@ void main() {
     "food":[["home",0,0]],"tiny":[["home",0,0],["folder:food",0,1]]}}}}
 ''';
 
-    Widget coreApp() => ProviderScope(overrides: [
+    Widget coreApp({Widget home = const ParentScreen()}) =>
+        ProviderScope(overrides: [
           boardStoreProvider.overrideWithValue(
               BoardStore(tmp, loadDefault: () async => coreBoard)),
           ttsProvider.overrideWithValue(tts),
@@ -313,14 +381,14 @@ void main() {
           settingsStoreProvider.overrideWithValue(SettingsStore(tmp)),
           coreVocabSourceProvider.overrideWithValue(() async => vocab),
           photoPickerProvider.overrideWithValue(_Picker()),
-        ], child: const MaterialApp(home: ParentScreen()));
+        ], child: MaterialApp(home: home));
 
     testWidgets('lists words by group; switch hides on the core board',
         (tester) async {
       tester.view.physicalSize = const Size(800, 4000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(coreApp());
+      await tester.pumpWidget(coreApp(home: const WordsScreen()));
       await tester.pumpAndSettle();
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('food'), findsOneWidget);
@@ -329,6 +397,26 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('switch-go')));
       await tester.pump();
       expect(boardOf(tester).core.hiddenIds, {'go'});
+    });
+
+    testWidgets('search keeps only the groups with a match', (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(coreApp(home: const WordsScreen()));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('word-search')), 'mang');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('row-mango')), findsOneWidget);
+      expect(find.byKey(const ValueKey('row-go')), findsNothing);
+      expect(find.text('food'), findsOneWidget);
+      expect(find.text('Home'), findsNothing);
+      expect(find.byKey(const ValueKey('add-core-word')), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('word-search')), '');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('add-core-word')), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
     });
 
     testWidgets('whole sentences control shows on the core board',
@@ -598,7 +686,7 @@ void main() {
       tester.view.physicalSize = const Size(800, 4000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(coreApp());
+      await tester.pumpWidget(coreApp(home: const WordsScreen()));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('mic-mango')));
       await tester.pumpAndSettle();
@@ -628,7 +716,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(SettingsStore(tmp)),
         coreVocabSourceProvider.overrideWithValue(() async => split),
         photoPickerProvider.overrideWithValue(_Picker()),
-      ], child: const MaterialApp(home: ParentScreen())));
+      ], child: const MaterialApp(home: WordsScreen())));
       await tester.pumpAndSettle();
       expect(find.text('more words'), findsNothing);
       final home = tester.getTopLeft(find.text('Home')).dy;
@@ -643,7 +731,7 @@ void main() {
       tester.view.physicalSize = const Size(800, 4000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(coreApp());
+      await tester.pumpWidget(coreApp(home: const WordsScreen()));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('add-core-word')));
       await tester.pumpAndSettle();

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bolo/models/board.dart';
 import 'package:bolo/features/board/board_providers.dart';
-import 'package:bolo/features/parent/parent_screen.dart';
+import 'package:bolo/features/parent/words_screen.dart';
 import 'package:bolo/features/parent/record_sheet.dart';
 import 'package:bolo/services/audio_recorder.dart';
 import 'package:bolo/services/board_store.dart';
@@ -59,7 +59,7 @@ void main() {
         recordingPlayerProvider.overrideWithValue(fakePlayer),
         recorderProvider.overrideWithValue(fakeRecorder),
         docsDirProvider.overrideWithValue(tmp),
-      ], child: const MaterialApp(home: ParentScreen()));
+      ], child: const MaterialApp(home: WordsScreen()));
 
   Future<void> pumpParent(WidgetTester tester) async {
     File('${tmp.path}/custom-1.jpg').writeAsBytesSync([1, 2, 3]);
@@ -76,7 +76,7 @@ void main() {
   }
 
   Board readBoard(WidgetTester tester) {
-    final ctx = tester.element(find.byType(ParentScreen));
+    final ctx = tester.element(find.byType(WordsScreen));
     return ProviderScope.containerOf(ctx).read(boardNotifierProvider).value!;
   }
 

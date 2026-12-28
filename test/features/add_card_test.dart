@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bolo/features/board/board_providers.dart';
-import 'package:bolo/features/parent/parent_screen.dart';
+import 'package:bolo/features/parent/words_screen.dart';
 import 'package:bolo/features/parent/photo_picker.dart';
 import 'package:bolo/models/board.dart';
 import 'package:bolo/services/board_store.dart';
@@ -52,7 +52,7 @@ void main() {
         recordingPlayerProvider.overrideWithValue(FakePlayer()),
         docsDirProvider.overrideWithValue(tmp),
         photoPickerProvider.overrideWithValue(picker ?? FakePicker()),
-      ], child: const MaterialApp(home: ParentScreen()));
+      ], child: const MaterialApp(home: WordsScreen()));
 
   Future<void> pumpParentAndOpenSheet(WidgetTester tester,
       {PhotoPicker? picker}) async {
@@ -63,7 +63,7 @@ void main() {
   }
 
   Board readBoard(WidgetTester tester) {
-    final ctx = tester.element(find.byType(ParentScreen));
+    final ctx = tester.element(find.byType(WordsScreen));
     return ProviderScope.containerOf(ctx).read(boardNotifierProvider).value!;
   }
 

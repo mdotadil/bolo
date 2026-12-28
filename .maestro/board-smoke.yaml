@@ -17,6 +17,9 @@ appId: com.mdotadil.bolo
     id: "grownup-gate"
 - assertVisible: "Parent mode"
 - tapOn:
+    id: "words-row"
+- tapOn:
     id: "switch-eat"
 - tapOn: "Back"   # AppBar back button (iOS simulator; `- back` is Android-only)
+- tapOn: "Back"   # once for the Words screen, once for Parent mode
 - assertNotVisible: "eat"   # hidden card gone from child board
